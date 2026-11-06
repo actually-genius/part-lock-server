@@ -7,6 +7,7 @@ import { verifySignature } from './crypto/ecc.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+const HOST = process.env.HOST || '0.0.0.0';
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
@@ -292,7 +293,7 @@ app.post('/api/devices/:id/alerts/ack', (req, res) => {
   res.json({ success: true });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   console.log(`====================================================`);
   console.log(`🛡️  PartLock Server running on http://localhost:${PORT}`);
   console.log(`📡 WebSocket endpoint at ws://localhost:${PORT}/ws`);
