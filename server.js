@@ -293,11 +293,18 @@ app.post('/api/devices/:id/alerts/ack', (req, res) => {
   res.json({ success: true });
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`====================================================`);
-  console.log(`🛡️  PartLock Server running on http://localhost:${PORT}`);
-  console.log(`📡 WebSocket endpoint at ws://localhost:${PORT}/ws`);
-  console.log(`🔐 ECC Verification: ECDSA P-256 enabled`);
-  console.log(`⏳ Fail-Safe Max Lock TTL: 72 Hours (3 Days)`);
-  console.log(`====================================================`);
-});
+// Start Server (supports both Phusion Passenger UNIX sockets and standard TCP ports)
+if (process.env.PORT) {
+  server.listen(process.env.PORT, () => {
+    console.log(`🛡️  PartLock Server running on port/socket: ${process.env.PORT}`);
+  });
+} else {
+  server.listen(PORT, HOST, () => {
+    console.log(`====================================================`);
+    console.log(`🛡️  PartLock Server running on http://${HOST}:${PORT}`);
+    console.log(`📡 WebSocket endpoint at ws://${HOST}:${PORT}/ws`);
+    console.log(`🔐 ECC Verification: ECDSA P-256 enabled`);
+    console.log(`⏳ Fail-Safe Max Lock TTL: 72 Hours (3 Days)`);
+    console.log(`====================================================`);
+  });
+}
