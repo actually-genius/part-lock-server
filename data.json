@@ -1,0 +1,1552 @@
+{
+  "devices": {
+    "xiaomi_13_pro_partner": {
+      "deviceId": "xiaomi_13_pro_partner",
+      "deviceName": "Xiaomi 13 Pro",
+      "pairingCode": null,
+      "isPaired": true,
+      "controllerPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEr+qofvoJWM3r7LquYfcGFjRI/qnOSga3muj8XRX/N5rkUHRcD/oiwhMc/elBsTp217ij6xaO8BC3OEu+IkuSeg==",
+      "lastSeen": 1793958052667,
+      "apps": [
+        {
+          "packageName": "com.instagram.android",
+          "label": "Instagram",
+          "isSystemApp": false,
+          "category": "Social"
+        },
+        {
+          "packageName": "com.zhiliaoapp.musically",
+          "label": "TikTok",
+          "isSystemApp": false,
+          "category": "Social"
+        },
+        {
+          "packageName": "com.android.calculator2",
+          "label": "Calculator",
+          "isSystemApp": true,
+          "category": "Productivity"
+        },
+        {
+          "packageName": "com.google.android.apps.docs",
+          "label": "Google Docs",
+          "isSystemApp": false,
+          "category": "Productivity"
+        },
+        {
+          "packageName": "com.android.phone",
+          "label": "Phone",
+          "isSystemApp": true,
+          "category": "Communication"
+        }
+      ],
+      "policy": {
+        "allowedPackages": [
+          "com.android.calculator2",
+          "com.google.android.apps.docs",
+          "com.android.phone"
+        ],
+        "blockedPackages": [
+          "com.instagram.android",
+          "com.zhiliaoapp.musically"
+        ]
+      },
+      "lockState": {
+        "isLocked": false,
+        "lockedAt": null,
+        "expiresAt": null,
+        "sessionNonce": null,
+        "reason": null
+      },
+      "alerts": [
+        {
+          "id": "alt_1793958052683_wie2y",
+          "timestamp": 1793958052683,
+          "alertType": "OVERLAY_PERMISSION_REVOKED",
+          "details": "Partner revoked overlay permission",
+          "acknowledged": false
+        },
+        {
+          "id": "alt_1793957785409_w2zvj",
+          "timestamp": 1793957785409,
+          "alertType": "OVERLAY_PERMISSION_REVOKED",
+          "details": "Partner revoked overlay permission",
+          "acknowledged": false
+        }
+      ]
+    },
+    "dev_a141991b": {
+      "deviceId": "dev_a141991b",
+      "deviceName": "Xiaomi 22101320G",
+      "pairingCode": null,
+      "isPaired": true,
+      "controllerPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEIsMswRJ0WoVi9I0P3P9VUkaFIYwvzOuBGXjGEJaGDGgRpAh8dal0W+c1uH6Ph6wDnMcfumXZ77pQY0YPn9i1w==",
+      "lastSeen": 1793966224504,
+      "apps": [
+        {
+          "packageName": "com.JindoBlu.FourPlayers",
+          "label": "1 2 3 4 Player Games",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "idm.internet.download.manager.plus",
+          "label": "1DM+",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.falcon.p.fun.playergames.redblue",
+          "label": "2 Player Games: Red vs Blue",
+          "isSystemApp": false,
+          "category": "Games"
+        },
+        {
+          "packageName": "ir.sep.sesoot",
+          "label": "724",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.allbackup",
+          "label": "All Backup & Restore",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "app.vpn.amtunnellite",
+          "label": "AM TUNNEL LITE VPN",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.anydesk.anydeskandroid",
+          "label": "AnyDesk",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ru.maximoff.apktool",
+          "label": "Apktool M",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.mi.globalminusscreen",
+          "label": "App vault",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.github.arcanechat",
+          "label": "ArcaneChat",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.asiatech.android",
+          "label": "Asiatech",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.apps.authenticator2",
+          "label": "Authenticator",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ir.bmi.bam.nativeweb",
+          "label": "Baam | بام",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.handycloset.android.eraser",
+          "label": "Background Eraser",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.kimcy929.secretvideorecorder",
+          "label": "Background Video Recorder",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ir.balad",
+          "label": "Balad",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ir.basalam.app",
+          "label": "Basalam",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.farsitel.bazaar",
+          "label": "Bazaar",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.samanpr.blu",
+          "label": "blu",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.arbelsolutions.BVRUltimate",
+          "label": "BVR Pro",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.miui.calculator",
+          "label": "Calculator",
+          "isSystemApp": false,
+          "category": "Productivity"
+        },
+        {
+          "packageName": "com.xiaomi.calendar",
+          "label": "Calendar",
+          "isSystemApp": true,
+          "category": "Productivity"
+        },
+        {
+          "packageName": "com.android.camera",
+          "label": "Camera",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.intsig.camscanner",
+          "label": "CamScanner",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.android.chrome",
+          "label": "Chrome",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.android.deskclock",
+          "label": "Clock",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.gjg.colorfill3d",
+          "label": "Color Fill 3D",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.viewer.comicscreen",
+          "label": "Comic\nScreen",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.miui.compass",
+          "label": "Compass",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.contacts",
+          "label": "Contacts",
+          "isSystemApp": true,
+          "category": "Communication"
+        },
+        {
+          "packageName": "com.cpuid.cpu_z",
+          "label": "CPU-Z",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.thomasyoung.gooddadish",
+          "label": "Dadish",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.bork.dsp.datuna",
+          "label": "DaTuner",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.deepseek.chat",
+          "label": "DeepSeek",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.digikala",
+          "label": "Digikala",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.DussopsFables.Dimension69",
+          "label": "Dimension69",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.discord",
+          "label": "Discord",
+          "isSystemApp": false,
+          "category": "Social"
+        },
+        {
+          "packageName": "ir.divar",
+          "label": "Divar",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.appplanex.dnschanger",
+          "label": "DNS Changer",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.frostnerd.dnschanger",
+          "label": "DnsChanger",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.sdra.doe",
+          "label": "DOE",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.android.providers.downloads.ui",
+          "label": "Downloads",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "ir.dowr.www.dowr",
+          "label": "Dowr",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.apps.docs",
+          "label": "Drive",
+          "isSystemApp": false,
+          "category": "Productivity"
+        },
+        {
+          "packageName": "com.inkwired.droidinfo",
+          "label": "Droid Info",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.duckduckgo.mobile.android",
+          "label": "DuckDuckGo",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "air.au.com.metro.DumbWaysToDie2",
+          "label": "Dumb Ways 2",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.popreach.dumbways",
+          "label": "Dumb Ways To Die",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.duta.duta",
+          "label": "Duta",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "io.element.android.x",
+          "label": "Element X",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.estrongs.android.pop",
+          "label": "ES File Explorer",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.ecloud.eshare",
+          "label": "EShare",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.gorillasoftware.everyproxy",
+          "label": "Every Proxy",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.excoino.excoino",
+          "label": "Excoino",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.exteragram.messenger",
+          "label": "exteraGram",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.fidibo.app",
+          "label": "Fidibo",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.mi.android.globalFileexplorer",
+          "label": "File Manager",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "org.mozilla.firefox",
+          "label": "Firefox",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "chat.fluffy.fluffychat",
+          "label": "FluffyChat",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "app.potato.fancy.kb",
+          "label": "FontsType",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.DCZT.FrequencyGenerator",
+          "label": "Frequency Generator",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.folderv.file",
+          "label": "FV File Explorer",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.miui.gallery",
+          "label": "Gallery",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.xiaomi.glgm",
+          "label": "Game Center",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.genius.android",
+          "label": "Genius",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.gm",
+          "label": "Gmail",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.googlequicksearchbox",
+          "label": "Google",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.apps.subscriptions.red",
+          "label": "Google One",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "cz.hipercalc",
+          "label": "HiPER Scientific Calculator",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.evozi.injector",
+          "label": "HTTP Injector",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.mm.android.smartlifeiot",
+          "label": "Imou Life",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.camerasideas.instashot",
+          "label": "InShot",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.instagram.android",
+          "label": "Instagram",
+          "isSystemApp": false,
+          "category": "Social"
+        },
+        {
+          "packageName": "pan.alexander.tordnscrypt.gp",
+          "label": "InviZible Pro",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.kabootar.client",
+          "label": "Kabootar",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.nebula.karing",
+          "label": "Karing",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.kiwibrowser.browser",
+          "label": "Kiwi Browser",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.kmplayer",
+          "label": "KMPlayer",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ru.kslabs.ksweb",
+          "label": "KSWEB",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ru.iamtagir.looper",
+          "label": "Looper",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.mahsanet.alertapp",
+          "label": "Mahsa Alert",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.MahsaNet.MahsaNG",
+          "label": "MahsaNG",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.apps.maps",
+          "label": "Maps",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.apps.tachyon",
+          "label": "Meet",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "mega.privacy.android.app",
+          "label": "MEGA",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.apps.messaging",
+          "label": "Messages",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.android.mms",
+          "label": "Messaging",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.therealaleph.mhrv",
+          "label": "mhrv-rs",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.mi.globalbrowser",
+          "label": "Mi Browser",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.duokan.phone.remotecontroller",
+          "label": "Mi Remote",
+          "isSystemApp": false,
+          "category": "Communication"
+        },
+        {
+          "packageName": "com.miui.videoplayer",
+          "label": "Mi Video",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "de.syss.MifareClassicTool",
+          "label": "MIFARE Classic Tool",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.sec.android.app.music",
+          "label": "Music",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.miui.player",
+          "label": "Music",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.mxtech.videoplayer.pro",
+          "label": "MX Player Pro",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.myirancell",
+          "label": "My Irancell",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ir.mci.ecareapp",
+          "label": "My-MCI",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ir.mservices.market",
+          "label": "Myket",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.nb4a",
+          "label": "NekoBox",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "org.rajman.neshan.traffic.tehran.navigator",
+          "label": "Neshan",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.netmod.syna",
+          "label": "NetMod",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.rdnbenet.rdnbenet",
+          "label": "Network Checker",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.wakdev.wdnfc",
+          "label": "NFC Tools",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.MahsaNet.NikaNG",
+          "label": "NikaNG",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.nordvpn.android",
+          "label": "NordVPN",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.miui.notes",
+          "label": "Notes",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.napsternetlabs.napsternetv",
+          "label": "Npv Tunnel",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.hotcodes.numberbox",
+          "label": "NumberBox",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.okala",
+          "label": "Okala",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "net.openvpn.openvpn",
+          "label": "OpenVPN Connect",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.dialer",
+          "label": "Phone",
+          "isSystemApp": true,
+          "category": "Communication"
+        },
+        {
+          "packageName": "com.viveksb007.phonemic",
+          "label": "PhoneMic",
+          "isSystemApp": false,
+          "category": "Communication"
+        },
+        {
+          "packageName": "com.google.android.apps.photos",
+          "label": "Photos",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.pinterest",
+          "label": "Pinterest",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.theveloper.pixelplay",
+          "label": "PixelPlayer",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.android.vending",
+          "label": "Play Store",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "org.telegram.plus",
+          "label": "Plus",
+          "isSystemApp": false,
+          "category": "Social"
+        },
+        {
+          "packageName": "com.dynamixsoftware.printershare",
+          "label": "PrinterShare",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ch.protonvpn.android",
+          "label": "Proton VPN",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.psiphon3",
+          "label": "Psiphon",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.giannis.randomizer",
+          "label": "Randomizer",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.pedrammarandi.androidscanner",
+          "label": "Range Scout",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.rarlab.rar",
+          "label": "RAR",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.android.soundrecorder",
+          "label": "Recorder",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.ledremote.led_remote",
+          "label": "RGB LED Remote",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.apps.safetyhub",
+          "label": "Safety",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.xiaomi.scanner",
+          "label": "Scanner",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.miui.securitycenter",
+          "label": "Security",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.miui.miservice",
+          "label": "Services & feedback",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.ugee.hwugscreen",
+          "label": "Setting tools",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.android.settings",
+          "label": "Settings",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.lenovo.anyshare.gps",
+          "label": "SHAREit",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.xiaomi.midrop",
+          "label": "ShareMe",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.shirokhorshid.vpn",
+          "label": "Shir o Khorshid",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.ladeon.shortstop",
+          "label": "Shortstop",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.dev.simcontactsmanager",
+          "label": "SIM Contacts Manager",
+          "isSystemApp": false,
+          "category": "Communication"
+        },
+        {
+          "packageName": "app.slipnet",
+          "label": "SlipNet",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "app.slipnet.lite",
+          "label": "SlipNet Lite",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.fragileheart.alarmclock",
+          "label": "Smart Alarm",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "cab.snapp.passenger",
+          "label": "Snapp",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.snaptube.premium",
+          "label": "Snaptube",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ali.khaleghi.snowaremote",
+          "label": "Snowa Remote",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ru.iamtagir.bollpuzzle",
+          "label": "Some Ball Level",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "pl.lambada.songsync",
+          "label": "SongSync",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ir.vod.soren",
+          "label": "Soren VHS",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.oceanwing.soundcore",
+          "label": "soundcore",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ph.spacedesk.beta",
+          "label": "spacedesk",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "org.zwanoo.android.speedtest",
+          "label": "Speedtest",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.spotify.music",
+          "label": "Spotify",
+          "isSystemApp": false,
+          "category": "Entertainment"
+        },
+        {
+          "packageName": "com.music.star.startag",
+          "label": "Star Music Tag Editor",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.valvesoftware.android.steam.community",
+          "label": "Steam",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.tailscale.ipn",
+          "label": "Tailscale",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "taxi.tap30.passenger",
+          "label": "TAPSI",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.teamspeak.ts3client",
+          "label": "TeamSpeak",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.technolife",
+          "label": "Technolife",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "org.telegram.messenger",
+          "label": "Telegram",
+          "isSystemApp": false,
+          "category": "Social"
+        },
+        {
+          "packageName": "org.telegram.messenger.web",
+          "label": "Telegram",
+          "isSystemApp": false,
+          "category": "Social"
+        },
+        {
+          "packageName": "com.server.auditor.ssh.client",
+          "label": "Termius",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.termux",
+          "label": "Termux",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ru.iamtagir.game.android",
+          "label": "That Level Again",
+          "isSystemApp": false,
+          "category": "Games"
+        },
+        {
+          "packageName": "ru.iamtagir.thatlevelagain3",
+          "label": "That Level Again 3",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ru.iamtagir.tla4",
+          "label": "That Level Again 4",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.thefeed.android",
+          "label": "TheFeed",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.android.thememanager",
+          "label": "Themes",
+          "isSystemApp": true,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.zhiliaoapp.musically",
+          "label": "TikTok",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ru.iamtagir.thatlevelagain2.android",
+          "label": "TLA 2",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.tlsvpn.tlstunnel",
+          "label": "TLS Tunnel",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.ton_keeper",
+          "label": "Tonkeeper",
+          "isSystemApp": false,
+          "category": "Productivity"
+        },
+        {
+          "packageName": "org.toosheh.extractor",
+          "label": "Toosheh",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "org.torproject.torbrowser",
+          "label": "Tor Browser",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ir.torob",
+          "label": "Torob",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.apps.translate",
+          "label": "Translate",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.trello",
+          "label": "Trello",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.wallet.crypto.trustapp",
+          "label": "Trust Wallet",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.stonekick.tuner",
+          "label": "Tuner - Pitched",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "dev.hexasoftware.v2box",
+          "label": "V2BOX",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.v2pro.client",
+          "label": "V2Pro",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.v2ray.ang",
+          "label": "v2rayNG",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.v2ray.ang.fdroid",
+          "label": "v2rayNG (F-Droid)",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.video_converter.video_compressor",
+          "label": "Video Compressor",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "mp3videoconverter.videotomp3.videotomp3converter",
+          "label": "Video to MP3 Converter",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "org.chromium.webapk.a9651f3bb04b11e3c_v2",
+          "label": "Vizart",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "co.uk.mrwebb.wakeonlan",
+          "label": "Wake On Lan",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.miui.weather2",
+          "label": "Weather",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.whatsapp",
+          "label": "WhatsApp",
+          "isSystemApp": false,
+          "category": "Social"
+        },
+        {
+          "packageName": "com.medhaapps.wififtpserver.pro",
+          "label": "WiFi Pro FTP Server",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.wireguard.android",
+          "label": "WireGuard",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "cn.wps.moffice_eng",
+          "label": "WPS Office",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.twitter.android",
+          "label": "X",
+          "isSystemApp": false,
+          "category": "Social"
+        },
+        {
+          "packageName": "io.apkmody.sai",
+          "label": "XAPKS Installer",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.google.android.youtube",
+          "label": "YouTube",
+          "isSystemApp": true,
+          "category": "Entertainment"
+        },
+        {
+          "packageName": "com.deniscerri.ytdl",
+          "label": "YTDLnis",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ru.zdevs.zarchiver.pro",
+          "label": "ZArchiver Pro",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.roman.zemzeme",
+          "label": "Zemzeme",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.zyrln.relay",
+          "label": "Zyrln",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.avakook.santoor",
+          "label": "آواکوک سنتور",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.glimgames.taxido",
+          "label": "تاکسيدو",
+          "isSystemApp": false,
+          "category": "Games"
+        },
+        {
+          "packageName": "ir.shahbaz.SHZToolBox",
+          "label": "جعبه ابزار",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "darabi.nasrin.percentage_of_test",
+          "label": "درصدگیر آزمون",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.Amir.galaxy.ir.remote2018",
+          "label": "ریموت کنترل 10 کاره 700 نوع دستگاه",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ir.medu.shad",
+          "label": "شاد",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ir.mobinnet.my",
+          "label": "مبین نت",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.arayeh.arak",
+          "label": "مهتا",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "com.filtershekanha.cheshmoghab",
+          "label": "چشم عقاب",
+          "isSystemApp": false,
+          "category": "Other"
+        },
+        {
+          "packageName": "ir.pellestudio.gij_cb",
+          "label": "گیج",
+          "isSystemApp": false,
+          "category": "Other"
+        }
+      ],
+      "policy": {
+        "allowedPackages": [
+          "ir.sep.sesoot",
+          "ir.bmi.bam.nativeweb",
+          "com.handycloset.android.eraser",
+          "com.kimcy929.secretvideorecorder",
+          "ir.balad",
+          "ir.basalam.app",
+          "com.farsitel.bazaar",
+          "com.samanpr.blu",
+          "com.arbelsolutions.BVRUltimate",
+          "com.miui.calculator",
+          "com.xiaomi.calendar",
+          "com.android.camera",
+          "com.intsig.camscanner",
+          "com.android.chrome",
+          "com.android.deskclock",
+          "com.gjg.colorfill3d",
+          "com.viewer.comicscreen",
+          "com.miui.compass",
+          "com.google.android.contacts",
+          "com.cpuid.cpu_z",
+          "com.thomasyoung.gooddadish",
+          "com.bork.dsp.datuna",
+          "com.deepseek.chat",
+          "com.digikala",
+          "com.DussopsFables.Dimension69",
+          "ir.divar",
+          "com.appplanex.dnschanger",
+          "com.frostnerd.dnschanger",
+          "com.sdra.doe",
+          "com.android.providers.downloads.ui",
+          "ir.dowr.www.dowr",
+          "com.google.android.apps.docs",
+          "com.inkwired.droidinfo",
+          "com.duckduckgo.mobile.android",
+          "air.au.com.metro.DumbWaysToDie2",
+          "com.popreach.dumbways",
+          "com.duta.duta",
+          "io.element.android.x",
+          "com.estrongs.android.pop",
+          "com.ecloud.eshare",
+          "com.gorillasoftware.everyproxy",
+          "com.excoino.excoino",
+          "com.exteragram.messenger",
+          "com.fidibo.app",
+          "com.mi.android.globalFileexplorer",
+          "org.mozilla.firefox",
+          "chat.fluffy.fluffychat",
+          "app.potato.fancy.kb",
+          "com.DCZT.FrequencyGenerator",
+          "com.folderv.file",
+          "com.miui.gallery",
+          "com.xiaomi.glgm",
+          "com.genius.android",
+          "com.google.android.gm",
+          "com.google.android.googlequicksearchbox",
+          "com.google.android.apps.subscriptions.red",
+          "cz.hipercalc",
+          "com.evozi.injector",
+          "com.mm.android.smartlifeiot",
+          "com.camerasideas.instashot",
+          "pan.alexander.tordnscrypt.gp",
+          "com.kabootar.client",
+          "com.nebula.karing",
+          "com.kiwibrowser.browser",
+          "com.kmplayer",
+          "ru.kslabs.ksweb",
+          "ru.iamtagir.looper",
+          "com.mahsanet.alertapp",
+          "com.MahsaNet.MahsaNG",
+          "com.google.android.apps.maps",
+          "com.google.android.apps.tachyon",
+          "mega.privacy.android.app",
+          "com.google.android.apps.messaging",
+          "com.android.mms",
+          "com.therealaleph.mhrv",
+          "com.mi.globalbrowser",
+          "com.duokan.phone.remotecontroller",
+          "com.miui.videoplayer",
+          "de.syss.MifareClassicTool",
+          "com.sec.android.app.music",
+          "com.miui.player",
+          "com.mxtech.videoplayer.pro",
+          "com.myirancell",
+          "ir.mci.ecareapp",
+          "ir.mservices.market",
+          "com.nb4a",
+          "org.rajman.neshan.traffic.tehran.navigator",
+          "com.netmod.syna",
+          "com.rdnbenet.rdnbenet",
+          "com.wakdev.wdnfc",
+          "com.MahsaNet.NikaNG",
+          "com.nordvpn.android",
+          "com.miui.notes",
+          "com.napsternetlabs.napsternetv",
+          "com.hotcodes.numberbox",
+          "com.okala",
+          "net.openvpn.openvpn",
+          "com.google.android.dialer",
+          "com.viveksb007.phonemic",
+          "com.google.android.apps.photos",
+          "com.pinterest",
+          "com.theveloper.pixelplay",
+          "com.android.vending",
+          "com.dynamixsoftware.printershare",
+          "ch.protonvpn.android",
+          "com.psiphon3",
+          "com.giannis.randomizer",
+          "com.pedrammarandi.androidscanner",
+          "com.rarlab.rar",
+          "com.android.soundrecorder",
+          "com.ledremote.led_remote",
+          "com.google.android.apps.safetyhub",
+          "com.xiaomi.scanner",
+          "com.miui.securitycenter",
+          "com.miui.miservice",
+          "com.ugee.hwugscreen",
+          "com.android.settings",
+          "com.lenovo.anyshare.gps",
+          "com.xiaomi.midrop",
+          "com.shirokhorshid.vpn",
+          "com.ladeon.shortstop",
+          "com.dev.simcontactsmanager",
+          "app.slipnet",
+          "app.slipnet.lite",
+          "com.fragileheart.alarmclock",
+          "cab.snapp.passenger",
+          "com.snaptube.premium",
+          "ali.khaleghi.snowaremote",
+          "ru.iamtagir.bollpuzzle",
+          "pl.lambada.songsync",
+          "ir.vod.soren",
+          "com.oceanwing.soundcore",
+          "ph.spacedesk.beta",
+          "org.zwanoo.android.speedtest",
+          "com.music.star.startag",
+          "com.valvesoftware.android.steam.community",
+          "com.tailscale.ipn",
+          "taxi.tap30.passenger",
+          "com.teamspeak.ts3client",
+          "com.technolife",
+          "com.server.auditor.ssh.client",
+          "com.termux",
+          "ru.iamtagir.thatlevelagain3",
+          "ru.iamtagir.tla4",
+          "com.thefeed.android",
+          "com.android.thememanager",
+          "com.zhiliaoapp.musically",
+          "ru.iamtagir.thatlevelagain2.android",
+          "com.tlsvpn.tlstunnel",
+          "com.ton_keeper",
+          "org.toosheh.extractor",
+          "org.torproject.torbrowser",
+          "ir.torob",
+          "com.google.android.apps.translate",
+          "com.trello",
+          "com.wallet.crypto.trustapp",
+          "com.stonekick.tuner",
+          "dev.hexasoftware.v2box",
+          "com.v2pro.client",
+          "com.v2ray.ang",
+          "com.v2ray.ang.fdroid",
+          "com.video_converter.video_compressor",
+          "mp3videoconverter.videotomp3.videotomp3converter",
+          "org.chromium.webapk.a9651f3bb04b11e3c_v2",
+          "co.uk.mrwebb.wakeonlan",
+          "com.miui.weather2",
+          "com.medhaapps.wififtpserver.pro",
+          "com.wireguard.android",
+          "cn.wps.moffice_eng",
+          "io.apkmody.sai",
+          "com.deniscerri.ytdl",
+          "ru.zdevs.zarchiver.pro",
+          "com.roman.zemzeme",
+          "com.zyrln.relay",
+          "com.avakook.santoor",
+          "ir.shahbaz.SHZToolBox",
+          "darabi.nasrin.percentage_of_test",
+          "com.Amir.galaxy.ir.remote2018",
+          "ir.medu.shad",
+          "ir.mobinnet.my",
+          "com.arayeh.arak",
+          "com.filtershekanha.cheshmoghab",
+          "ir.pellestudio.gij_cb"
+        ],
+        "blockedPackages": [
+          "com.falcon.p.fun.playergames.redblue",
+          "com.discord",
+          "com.instagram.android",
+          "org.telegram.plus",
+          "com.spotify.music",
+          "org.telegram.messenger",
+          "org.telegram.messenger.web",
+          "ru.iamtagir.game.android",
+          "com.whatsapp",
+          "com.twitter.android",
+          "com.google.android.youtube",
+          "com.glimgames.taxido",
+          "com.JindoBlu.FourPlayers",
+          "idm.internet.download.manager.plus",
+          "com.allbackup",
+          "app.vpn.amtunnellite",
+          "com.anydesk.anydeskandroid",
+          "ru.maximoff.apktool",
+          "com.mi.globalminusscreen",
+          "com.github.arcanechat",
+          "com.asiatech.android",
+          "com.google.android.apps.authenticator2"
+        ]
+      },
+      "lockState": {
+        "isLocked": false,
+        "lockedAt": null,
+        "expiresAt": null,
+        "sessionNonce": null,
+        "reason": null
+      },
+      "alerts": [
+        {
+          "id": "alt_1793966463897_y47ws",
+          "timestamp": 1793966463897,
+          "alertType": "SETTINGS_TAMPER",
+          "details": "User opened System Settings while lock is active.",
+          "acknowledged": false
+        },
+        {
+          "id": "alt_1793965330046_4vj1n",
+          "timestamp": 1793965330046,
+          "alertType": "SETTINGS_TAMPER",
+          "details": "User opened System Settings while lock is active.",
+          "acknowledged": true
+        }
+      ]
+    }
+  }
+}
