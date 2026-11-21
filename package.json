@@ -1,7 +1,7 @@
 {
   "name": "partlock-server",
   "version": "1.0.0",
-  "description": "PartLock Study Focus Accountability Server with ECC verification and real-time alerts",
+  "description": "PartLock Study Focus Accountability Server with ECC verification and real-time alerts (Pure MIT)",
   "main": "server.js",
   "type": "module",
   "scripts": {
@@ -10,8 +10,7 @@
     "test": "node test-ecc-flow.js"
   },
   "dependencies": {
-    "cors": "^2.8.5",
-    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.3",
     "ws": "^8.18.0"
   }
 }

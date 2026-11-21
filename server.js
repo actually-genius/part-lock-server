@@ -1,310 +1,754 @@
-import express from 'express';
 import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
-import cors from 'cors';
+import crypto from 'crypto';
+import { fileURLToPath } from 'url';
 import { store } from './store.js';
-import { verifySignature } from './crypto/ecc.js';
+import { verifySignature, isValidEcPublicKey } from './crypto/ecc.js';
 
-const app = express();
-const PORT = process.env.PORT || 3001;
-const HOST = process.env.HOST || '0.0.0.0';
+// --- NATIVE ROUTER ---
+export class Router {
+  constructor() {
+    this.routes = [];
+  }
 
-app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+  add(method, pathPattern, ...handlers) {
+    const paramNames = [];
+    const regexSource = '^' + pathPattern.replace(/:([a-zA-Z0-9_]+)/g, (_, name) => {
+      paramNames.push(name);
+      return '([^/]+)';
+    }) + '$';
 
-const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+    this.routes.push({
+      method: method.toUpperCase(),
+      pathPattern,
+      regex: new RegExp(regexSource),
+      paramNames,
+      handlers
+    });
+  }
 
-// Track active WebSocket connections
-// Map: ws -> { role: 'controller' | 'client', deviceId: string }
-const connections = new Map();
+  get(path, ...handlers) { this.add('GET', path, ...handlers); }
+  post(path, ...handlers) { this.add('POST', path, ...handlers); }
+  put(path, ...handlers) { this.add('PUT', path, ...handlers); }
+  delete(path, ...handlers) { this.add('DELETE', path, ...handlers); }
 
-wss.on('connection', (ws) => {
-  ws.isAlive = true;
-  ws.on('pong', () => { ws.isAlive = true; });
-
-  ws.on('message', (message) => {
-    try {
-      const data = JSON.parse(message.toString());
-      if (data.type === 'IDENTIFY') {
-        const { role, deviceId } = data;
-        connections.set(ws, { role, deviceId });
-        console.log(`[WS] Connection identified: ${role} for device ${deviceId || 'ALL'}`);
-
-        // Send current state immediately
-        if (deviceId) {
-          const dev = store.getDevice(deviceId);
-          if (dev) {
-            ws.send(JSON.stringify({ type: 'DEVICE_STATE', device: dev }));
-          }
-        }
-      }
-    } catch (err) {
-      console.error('[WS Message Error]:', err.message);
-    }
-  });
-
-  ws.on('close', () => {
-    connections.delete(ws);
-  });
-});
-
-// Periodic ping/pong heartbeat to keep connections alive through mobile sleep
-const interval = setInterval(() => {
-  wss.clients.forEach((ws) => {
-    if (ws.isAlive === false) return ws.terminate();
-    ws.isAlive = false;
-    ws.ping();
-  });
-}, 30000);
-
-wss.on('close', () => clearInterval(interval));
-
-// Broadcast message to specific device / controller
-function broadcastToDevice(deviceId, payload, targetRole = null) {
-  const json = JSON.stringify(payload);
-  for (const [ws, meta] of connections.entries()) {
-    if (ws.readyState === WebSocket.OPEN) {
-      const matchesDevice = !meta.deviceId || meta.deviceId === deviceId;
-      const matchesRole = !targetRole || meta.role === targetRole;
-      if (matchesDevice && matchesRole) {
-        ws.send(json);
+  match(method, pathname) {
+    const upperMethod = method.toUpperCase();
+    for (const route of this.routes) {
+      if (route.method !== upperMethod) continue;
+      const match = pathname.match(route.regex);
+      if (match) {
+        const params = {};
+        route.paramNames.forEach((name, index) => {
+          params[name] = decodeURIComponent(match[index + 1]);
+        });
+        return { handlers: route.handlers, params, route };
       }
     }
+    return null;
+  }
+
+  hasPath(pathname) {
+    return this.routes.some(route => route.regex.test(pathname));
   }
 }
 
-// ---------------- REST API ROUTES ----------------
+// --- CORS & BODY PARSER HELPERS ---
+export function applyCorsHeaders(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Client-Token, X-Client-Signature, Accept');
+  res.setHeader('Access-Control-Max-Age', '86400');
+}
 
-// 1. Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', time: Date.now() });
-});
+export function parseJsonBody(req, maxBytes = 10 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const contentLength = req.headers['content-length'];
+    if (contentLength && parseInt(contentLength, 10) > maxBytes) {
+      const err = new Error('Payload Too Large');
+      err.statusCode = 413;
+      return reject(err);
+    }
 
-// 2. Client initiates pairing
-app.post('/api/pair/init', (req, res) => {
-  const { deviceId, deviceName } = req.body;
-  if (!deviceId) {
-    return res.status(400).json({ error: 'deviceId is required' });
-  }
-  const code = store.createPairingCode(deviceId, deviceName);
-  res.json({ pairingCode: code, deviceId });
-});
+    const chunks = [];
+    let receivedBytes = 0;
 
-// 3. Controller completes pairing using 6-digit code and Controller Public Key
-app.post('/api/pair/confirm', (req, res) => {
-  const { pairingCode, controllerPublicKey } = req.body;
-  if (!pairingCode || !controllerPublicKey) {
-    return res.status(400).json({ error: 'pairingCode and controllerPublicKey are required' });
-  }
-
-  const dev = store.pairWithCode(pairingCode, controllerPublicKey);
-  if (!dev) {
-    return res.status(404).json({ error: 'Invalid or expired pairing code' });
-  }
-
-  // Notify client over WS that pairing is complete
-  broadcastToDevice(dev.deviceId, {
-    type: 'PAIRING_SUCCESS',
-    controllerPublicKey: dev.controllerPublicKey,
-    deviceId: dev.deviceId
-  });
-
-  res.json({ success: true, device: dev });
-});
-
-// 4. List all paired devices
-app.get('/api/devices', (req, res) => {
-  const devices = store.listDevices();
-  res.json({ devices });
-});
-
-// 5. Get specific device details
-app.get('/api/devices/:id', (req, res) => {
-  const dev = store.getDevice(req.params.id);
-  if (!dev) return res.status(404).json({ error: 'Device not found' });
-  res.json({ device: dev });
-});
-
-// 6. Client uploads/syncs installed applications list
-app.post('/api/devices/:id/apps', (req, res) => {
-  const { apps } = req.body;
-  if (!Array.isArray(apps)) {
-    return res.status(400).json({ error: 'apps must be an array' });
-  }
-  const updated = store.updateAppInventory(req.params.id, apps);
-  if (!updated) return res.status(404).json({ error: 'Device not found' });
-
-  // Broadcast updated apps to controller
-  broadcastToDevice(req.params.id, {
-    type: 'APPS_UPDATED',
-    deviceId: req.params.id,
-    apps
-  }, 'controller');
-
-  res.json({ success: true, count: apps.length });
-});
-
-// 7. Controller issues ECC-Signed LOCK command
-app.post('/api/devices/:id/lock', (req, res) => {
-  const { payload, signature } = req.body;
-  const dev = store.getDevice(req.params.id);
-  if (!dev) return res.status(404).json({ error: 'Device not found' });
-
-  if (!dev.controllerPublicKey) {
-    return res.status(400).json({ error: 'Device has not been paired with a controller key' });
-  }
-
-  // 1. Verify ECC Signature
-  const isValid = verifySignature(dev.controllerPublicKey, payload, signature);
-  if (!isValid) {
-    console.warn(`[Security] Rejected unauthorized LOCK request for device ${dev.deviceId} - Invalid ECC Signature!`);
-    return res.status(401).json({ error: 'Invalid ECC Signature - Unauthorized controller key' });
-  }
-
-  // 2. Validate action and timestamp freshness (within 5 minutes)
-  if (payload.action !== 'LOCK_DEVICE') {
-    return res.status(400).json({ error: 'Invalid action in signed payload' });
-  }
-  const now = Date.now();
-  if (Math.abs(now - payload.timestamp) > 5 * 60 * 1000) {
-    return res.status(400).json({ error: 'Payload timestamp expired' });
-  }
-
-  try {
-    const updatedDev = store.lockDevice(dev.deviceId, payload.params || {}, payload.nonce);
-
-    // 3. Notify Client immediately
-    broadcastToDevice(dev.deviceId, {
-      type: 'COMMAND_LOCK',
-      deviceId: dev.deviceId,
-      lockState: updatedDev.lockState,
-      policy: updatedDev.policy,
-      signature,
-      signedPayload: payload
+    req.on('data', (chunk) => {
+      receivedBytes += chunk.length;
+      if (receivedBytes > maxBytes) {
+        req.pause();
+        req.destroy();
+        const err = new Error('Payload Too Large');
+        err.statusCode = 413;
+        return reject(err);
+      }
+      chunks.push(chunk);
     });
 
-    res.json({ success: true, lockState: updatedDev.lockState });
-  } catch (err) {
-    res.status(400).json({ error: err.message });
-  }
-});
-
-// 8. Controller issues ECC-Signed UNLOCK command
-app.post('/api/devices/:id/unlock', (req, res) => {
-  const { payload, signature } = req.body;
-  const dev = store.getDevice(req.params.id);
-  if (!dev) return res.status(404).json({ error: 'Device not found' });
-
-  // 1. Verify ECC Signature
-  const isValid = verifySignature(dev.controllerPublicKey, payload, signature);
-  if (!isValid) {
-    console.warn(`[Security] Rejected unauthorized UNLOCK request for device ${dev.deviceId} - Invalid ECC Signature!`);
-    return res.status(401).json({ error: 'Invalid ECC Signature - Unauthorized controller key' });
-  }
-
-  if (payload.action !== 'UNLOCK_DEVICE') {
-    return res.status(400).json({ error: 'Invalid action in signed payload' });
-  }
-  const now = Date.now();
-  if (Math.abs(now - payload.timestamp) > 5 * 60 * 1000) {
-    return res.status(400).json({ error: 'Payload timestamp expired' });
-  }
-
-  try {
-    const updatedDev = store.unlockDevice(dev.deviceId, payload.nonce);
-
-    // 2. Notify Client immediately
-    broadcastToDevice(dev.deviceId, {
-      type: 'COMMAND_UNLOCK',
-      deviceId: dev.deviceId,
-      lockState: updatedDev.lockState,
-      signature,
-      signedPayload: payload
+    req.on('end', () => {
+      if (chunks.length === 0) return resolve({});
+      const raw = Buffer.concat(chunks).toString('utf-8').trim();
+      if (!raw) return resolve({});
+      try {
+        const parsed = JSON.parse(raw);
+        resolve(parsed);
+      } catch {
+        const err = new Error('Invalid JSON payload');
+        err.statusCode = 400;
+        reject(err);
+      }
     });
 
-    res.json({ success: true, lockState: updatedDev.lockState });
-  } catch (err) {
-    res.status(400).json({ error: err.message });
+    req.on('error', (err) => {
+      err.statusCode = 400;
+      reject(err);
+    });
+  });
+}
+
+// Constant-time token comparison helper
+export function safeCompareTokens(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+export function extractBearerToken(req) {
+  const authHeader = req.headers['authorization'] || req.headers['Authorization'];
+  if (!authHeader) return null;
+  const parts = authHeader.trim().split(' ');
+  if (parts.length === 2 && parts[0].toLowerCase() === 'bearer') {
+    return parts[1].trim();
   }
-});
+  return null;
+}
 
-// 9. Controller issues ECC-Signed POLICY update (allow/block app list)
-app.post('/api/devices/:id/policy', (req, res) => {
-  const { payload, signature } = req.body;
-  const dev = store.getDevice(req.params.id);
-  if (!dev) return res.status(404).json({ error: 'Device not found' });
-
-  const isValid = verifySignature(dev.controllerPublicKey, payload, signature);
-  if (!isValid) {
-    return res.status(401).json({ error: 'Invalid ECC Signature' });
+// Controller Authorization Guard
+function authenticateController(req, res, deviceId) {
+  console.error(`[AuthDebug] Authenticating ${deviceId}. Headers:`, Object.keys(req.headers));
+  const token = extractBearerToken(req);
+  if (!token) {
+    res.status(401).json({ error: 'Unauthorized: Controller not verified for this device' });
+    return null;
   }
 
-  if (payload.action !== 'UPDATE_POLICY') {
-    return res.status(400).json({ error: 'Invalid action in signed payload' });
+  const dev = store.getDevice(deviceId);
+  console.error(`[AuthDebug] Found dev: ${!!dev}, isPaired: ${dev?.isPaired}. Controllers:`, dev ? Object.keys(dev.controllers || {}) : 'None');
+  if (!dev || !dev.isPaired) {
+    console.log(`[AuthDebug] Auth failed for ${deviceId}: dev found? ${!!dev}, isPaired: ${dev?.isPaired}`);
+    res.status(401).json({ error: 'Unauthorized: Controller not verified for this device' });
+    return null;
   }
 
-  try {
-    const updatedDev = store.updatePolicy(
-      dev.deviceId,
-      payload.params.allowedPackages || [],
-      payload.params.blockedPackages || [],
-      payload.nonce
-    );
+  // Support multiple controllers (check first)
+  if (dev.controllers) {
+    for (const [pubKey, controller] of Object.entries(dev.controllers)) {
+      if (safeCompareTokens(token, controller.authToken)) {
+        return { ...dev, authenticatedController: controller };
+      }
+    }
+    console.log(`[AuthDebug] Controller token mismatch for ${deviceId}. AuthToken tried: ${token.substring(0, 8)}..., Available tokens:`, Object.values(dev.controllers).map(c => c.authToken.substring(0, 8)));
+  }
 
-    // Notify client of new policy rules
+  // Support legacy authToken
+  if (dev.authToken && safeCompareTokens(token, dev.authToken)) {
+    return { ...dev, authenticatedController: { permissions: { canLock: true, canUnlock: true, canUpdatePolicy: true, canAckAlerts: true } } };
+  }
+
+  // Support multiple controllers
+  if (dev.controllers) {
+    for (const [pubKey, controller] of Object.entries(dev.controllers)) {
+      if (safeCompareTokens(token, controller.authToken)) {
+        return { ...dev, authenticatedController: controller };
+      }
+    }
+    console.log(`[AuthDebug] Controller token mismatch for ${deviceId}. AuthToken tried: ${token.substring(0, 8)}..., Available tokens:`, Object.values(dev.controllers).map(c => c.authToken.substring(0, 8)));
+  } else {
+    console.log(`[AuthDebug] No controllers map found for ${deviceId}`);
+  }
+
+  console.log(`[AuthDebug] Auth failed for ${deviceId}: Token match failed. Device Token: ${dev.authToken?.substring(0, 8)}...`);
+  res.status(403).json({ error: 'CONTROLLER_403: Unauthorized: Controller not verified for this device' });
+  return null;
+}
+
+// Client Device Authentication Guard
+function authenticateClient(req, res, deviceId) {
+  const token = extractBearerToken(req) || req.headers['x-client-token'] || req.headers['X-Client-Token'];
+  if (!token) {
+    res.status(401).json({ error: 'Unauthorized: Client token invalid or missing' });
+    return null;
+  }
+
+  const dev = store.getDevice(deviceId);
+  if (!dev || !dev.clientToken) {
+    res.status(401).json({ error: 'Unauthorized: Client token invalid or missing' });
+    return null;
+  }
+
+  if (!safeCompareTokens(token, dev.clientToken)) {
+    res.status(403).json({ error: 'Unauthorized: Invalid client token' });
+    return null;
+  }
+
+  return dev;
+}
+
+// --- DISPATCHER FACTORY ---
+export function createDispatcher(router) {
+  return async function handleRequest(req, res) {
+    applyCorsHeaders(res);
+
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    // Augment response ergonomics
+    res.status = function(code) {
+      this.statusCode = code;
+      return this;
+    };
+
+    res.json = function(data, statusCode) {
+      const code = statusCode || this.statusCode || 200;
+      const jsonStr = JSON.stringify(data);
+      applyCorsHeaders(this);
+      this.writeHead(code, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Length': Buffer.byteLength(jsonStr)
+      });
+      this.end(jsonStr);
+    };
+
+    const host = req.headers.host || 'localhost';
+    let parsedUrl;
+    try {
+        parsedUrl = new URL(req.url, `http://${host}`);
+    } catch (e) {
+        return res.status(400).json({ error: 'Invalid URL' });
+    }
+    let pathname;
+    try {
+      pathname = decodeURIComponent(parsedUrl.pathname);
+    } catch (e) {
+      return res.status(400).json({ error: 'Malformed URI' });
+    }
+    req.query = Object.fromEntries(parsedUrl.searchParams);
+
+    // Body parsing with 10MB limit
+    if (['POST', 'PUT', 'PATCH'].includes(req.method)) {
+      try {
+        req.body = await parseJsonBody(req, 10 * 1024 * 1024);
+      } catch (err) {
+        return res.status(err.statusCode || 400).json({ error: err.message });
+      }
+    } else {
+      req.body = {};
+    }
+
+    // Route matching
+    const match = router.match(req.method, pathname);
+    if (!match) {
+      if (router.hasPath(pathname)) {
+        return res.status(405).json({ error: `Method ${req.method} not allowed` });
+      }
+      return res.status(404).json({ error: 'Not Found' });
+    }
+
+    req.params = match.params;
+
+    // Execute handlers
+    try {
+      for (const handler of match.handlers) {
+        let nextCalled = false;
+        let handlerError = null;
+        await handler(req, res, (err) => {
+          nextCalled = true;
+          if (err) handlerError = err;
+        });
+        if (handlerError) throw handlerError;
+        if (!nextCalled) break;
+      }
+    } catch (err) {
+      console.error(`[Server Error] ${req.method} ${pathname}:`, err);
+      if (!res.headersSent) {
+        res.status(err.statusCode || 500).json({ error: err.message || 'Internal Server Error' });
+      }
+    }
+  };
+}
+
+// --- SERVER APP FACTORY ---
+export function createServerApp(port) {
+  const router = new Router();
+  const connections = new Map(); // ws -> { role, deviceId, authenticated }
+
+  function broadcastToDevice(deviceId, payload, targetRole = null) {
+    const json = JSON.stringify(payload);
+    for (const [ws, meta] of connections.entries()) {
+      if (ws.readyState === WebSocket.OPEN) {
+        const matchesDevice = !meta.deviceId || meta.deviceId === deviceId;
+        const matchesRole = !targetRole || meta.role === targetRole;
+        if (matchesDevice && matchesRole) {
+          ws.send(json);
+        }
+      }
+    }
+  }
+
+  // --- REST ROUTES ---
+
+  // 1. Health check
+  router.get('/api/health', (req, res) => {
+    res.json({ status: 'ok', time: Date.now() });
+  });
+
+  // 2. Client initiates pairing
+  router.post('/api/pair/init', (req, res) => {
+    const { deviceId, deviceName, clientPublicKey } = req.body;
+    if (!deviceId) {
+      return res.status(400).json({ error: 'deviceId is required' });
+    }
+    if (!clientPublicKey) {
+      return res.status(400).json({ error: 'clientPublicKey is required' });
+    }
+    if (!isValidEcPublicKey(clientPublicKey)) {
+      return res.status(400).json({ error: 'Invalid clientPublicKey - valid NIST P-256 SPKI required' });
+    }
+
+    const { pairingCode, clientToken } = store.createPairingCode(deviceId, deviceName || 'Android Device', clientPublicKey);
+    res.json({ success: true, pairingCode, clientToken, deviceId, expiresIn: 600 });
+  });
+
+  // 3. Controller completes mutual pairing
+  router.post('/api/pair/confirm', (req, res) => {
+    const { pairingCode, controllerPublicKey, signature, timestamp, nonce } = req.body;
+    if (!pairingCode || !controllerPublicKey || !signature || !timestamp || !nonce) {
+      return res.status(400).json({ error: 'pairingCode, controllerPublicKey, signature, timestamp, and nonce are required' });
+    }
+
+    if (!isValidEcPublicKey(controllerPublicKey)) {
+      return res.status(400).json({ error: 'Invalid controllerPublicKey - valid NIST P-256 SPKI required' });
+    }
+
+    // Check timestamp freshness (±5 minutes)
+    const now = Date.now();
+    if (Math.abs(now - Number(timestamp)) > 5 * 60 * 1000) {
+      return res.status(400).json({ error: 'Payload timestamp expired' });
+    }
+
+    // Check nonce replay
+    try {
+      store.checkAndRecordNonce(nonce, Number(timestamp));
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+
+    // Verify ECDSA signature against controllerPublicKey over canonicalized body
+    const isSigValid = verifySignature(controllerPublicKey, req.body, signature);
+    if (!isSigValid) {
+      return res.status(401).json({ error: 'Invalid ECC Signature - Unauthorized controller key' });
+    }
+
+    const dev = store.pairWithCode(pairingCode, controllerPublicKey);
+    if (!dev) {
+      return res.status(400).json({ error: 'Invalid or expired pairing code' });
+    }
+
+    // Notify client over WebSocket
     broadcastToDevice(dev.deviceId, {
-      type: 'POLICY_UPDATED',
-      deviceId: dev.deviceId,
-      policy: updatedDev.policy,
-      signature,
-      signedPayload: payload
+      type: 'PAIRING_SUCCESS',
+      controllerPublicKey: dev.controllerPublicKey,
+      deviceId: dev.deviceId
     });
 
-    res.json({ success: true, policy: updatedDev.policy });
-  } catch (err) {
-    res.status(400).json({ error: err.message });
+    // Return both the device auth token (legacy) and the newly created controller's auth token for client use
+    const controller = dev.controllers?.[controllerPublicKey];
+    const controllerAuthToken = controller?.authToken;
+    res.json({
+      success: true,
+      deviceId: dev.deviceId,
+      deviceName: dev.deviceName,
+      clientPublicKey: dev.clientPublicKey,
+      // Legacy device token (kept for backward compatibility)
+      authToken: dev.authToken,
+      // Token specific to this controller instance
+      controllerAuthToken,
+      // Echo the full device record for debugging if needed
+      device: dev
+    });
+  });
+
+  // 4. List devices paired to caller's authToken
+  router.get('/api/devices', (req, res) => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      return res.status(401).json({ error: 'Unauthorized: Controller not verified' });
+    }
+    const devices = store.findDevicesByAuthToken(token);
+    if (devices.length === 0) {
+      return res.status(401).json({ error: 'Unauthorized: Controller not verified' });
+    }
+    res.json({ devices });
+  });
+
+  // 5. Get specific device details (Controller Auth Gate)
+  router.get('/api/devices/:id', (req, res) => {
+    const dev = authenticateController(req, res, req.params.id);
+    if (!dev) return;
+    res.json({ device: dev });
+  });
+
+  // 6. Controller fetches opaque app inventory
+  router.get('/api/devices/:id/apps', (req, res) => {
+    const dev = authenticateController(req, res, req.params.id);
+    if (!dev) return;
+
+    const apps = store.getAppInventory(dev.deviceId);
+    if (!apps) {
+      return res.status(404).json({ error: 'No app inventory uploaded yet' });
+    }
+
+    res.json({
+      e2e: true,
+      iv: apps.iv,
+      ciphertext: apps.ciphertext,
+      tag: apps.tag
+    });
+  });
+
+  // 7. Client uploads/syncs installed applications list (Opaque Ciphertext Only)
+  router.post('/api/devices/:id/apps', (req, res) => {
+    const dev = authenticateClient(req, res, req.params.id);
+    if (!dev) return;
+
+    const payload = req.body;
+
+    // Strict validation: Reject plaintext arrays
+    if (Array.isArray(payload) || (payload && Array.isArray(payload.apps))) {
+      return res.status(400).json({
+        error: 'Plaintext app inventories rejected. End-to-end encrypted payload required: { e2e: true, iv, ciphertext, tag }'
+      });
+    }
+
+    try {
+      store.updateAppInventory(dev.deviceId, payload);
+
+      console.log(`[Store] Stored opaque app ciphertext for device ${dev.deviceId} (${payload.ciphertext ? payload.ciphertext.length : 0} chars)`);
+
+      // Relay exact ciphertext to authorized controller(s) over WebSocket
+      broadcastToDevice(dev.deviceId, {
+        type: 'APPS_UPDATED',
+        deviceId: dev.deviceId,
+        apps: {
+          e2e: true,
+          iv: payload.iv,
+          ciphertext: payload.ciphertext,
+          tag: payload.tag
+        }
+      }, 'controller');
+
+      res.json({ success: true, e2e: true });
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+  });
+
+  // 8. Controller issues ECC-Signed LOCK command
+  router.post('/api/devices/:id/lock', (req, res) => {
+    const dev = authenticateController(req, res, req.params.id);
+    if (!dev) return;
+    if (!dev.authenticatedController.permissions.canLock) {
+      return res.status(403).json({ error: 'Unauthorized: Permission denied' });
+    }
+
+    const { payload, signature } = req.body;
+    if (!payload || !signature) {
+      return res.status(400).json({ error: 'payload and signature are required' });
+    }
+
+    // Verify ECC Signature
+    const isValid = verifySignature(dev.authenticatedController?.publicKey || dev.controllerPublicKey, payload, signature);
+    if (!isValid) {
+      console.warn(`[Security] Rejected unauthorized LOCK request for device ${dev.deviceId} - Invalid ECC Signature!`);
+      return res.status(401).json({ error: 'Invalid ECC Signature - Unauthorized controller key' });
+    }
+
+    // Validate action and timestamp freshness
+    if (payload.action !== 'LOCK_DEVICE') {
+      return res.status(400).json({ error: 'Invalid action in signed payload' });
+    }
+    const now = Date.now();
+    if (Math.abs(now - Number(payload.timestamp)) > 5 * 60 * 1000) {
+      return res.status(400).json({ error: 'Payload timestamp expired' });
+    }
+
+    try {
+      store.checkAndRecordNonce(payload.nonce, Number(payload.timestamp));
+      const updatedDev = store.lockDevice(dev.deviceId, payload.params || {}, payload.nonce);
+
+      // Notify Client immediately
+      broadcastToDevice(dev.deviceId, {
+        type: 'COMMAND_LOCK',
+        deviceId: dev.deviceId,
+        lockState: updatedDev.lockState,
+        policy: updatedDev.policy,
+        signature,
+        signedPayload: payload
+      });
+
+      res.json({ success: true, lockState: updatedDev.lockState });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // 9. Controller issues ECC-Signed UNLOCK command
+  router.post('/api/devices/:id/unlock', (req, res) => {
+    const dev = authenticateController(req, res, req.params.id);
+    if (!dev) return;
+    if (!dev.authenticatedController.permissions.canUnlock) {
+      return res.status(403).json({ error: 'Unauthorized: Permission denied' });
+    }
+
+    const { payload, signature } = req.body;
+    if (!payload || !signature) {
+      return res.status(400).json({ error: 'payload and signature are required' });
+    }
+
+    // Verify ECC Signature
+    const isValid = verifySignature(dev.authenticatedController?.publicKey || dev.controllerPublicKey, payload, signature);
+    if (!isValid) {
+      console.warn(`[Security] Rejected unauthorized UNLOCK request for device ${dev.deviceId} - Invalid ECC Signature!`);
+      return res.status(401).json({ error: 'Invalid ECC Signature - Unauthorized controller key' });
+    }
+
+    if (payload.action !== 'UNLOCK_DEVICE') {
+      return res.status(400).json({ error: 'Invalid action in signed payload' });
+    }
+    const now = Date.now();
+    if (Math.abs(now - Number(payload.timestamp)) > 5 * 60 * 1000) {
+      return res.status(400).json({ error: 'Payload timestamp expired' });
+    }
+
+    try {
+      store.checkAndRecordNonce(payload.nonce, Number(payload.timestamp));
+      const updatedDev = store.unlockDevice(dev.deviceId, payload.nonce);
+
+      // Notify Client immediately
+      broadcastToDevice(dev.deviceId, {
+        type: 'COMMAND_UNLOCK',
+        deviceId: dev.deviceId,
+        lockState: updatedDev.lockState,
+        signature,
+        signedPayload: payload
+      });
+
+      res.json({ success: true, lockState: updatedDev.lockState });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // 10. Controller issues ECC-Signed POLICY update
+  router.post('/api/devices/:id/policy', (req, res) => {
+    const dev = authenticateController(req, res, req.params.id);
+    if (!dev) return;
+    if (!dev.authenticatedController.permissions.canUpdatePolicy) {
+      return res.status(403).json({ error: 'Unauthorized: Permission denied' });
+    }
+
+    const { payload, signature } = req.body;
+    if (!payload || !signature) {
+      return res.status(400).json({ error: 'payload and signature are required' });
+    }
+
+    const isValid = verifySignature(dev.authenticatedController?.publicKey || dev.controllerPublicKey, payload, signature);
+    if (!isValid) {
+      return res.status(401).json({ error: 'Invalid ECC Signature' });
+    }
+
+    if (payload.action !== 'UPDATE_POLICY') {
+      return res.status(400).json({ error: 'Invalid action in signed payload' });
+    }
+
+    const now = Date.now();
+    if (Math.abs(now - Number(payload.timestamp)) > 5 * 60 * 1000) {
+      return res.status(400).json({ error: 'Payload timestamp expired' });
+    }
+
+    try {
+      store.checkAndRecordNonce(payload.nonce, Number(payload.timestamp));
+      const updatedDev = store.updatePolicy(
+        dev.deviceId,
+        payload.params?.allowedPackages || [],
+        payload.params?.blockedPackages || [],
+        payload.nonce
+      );
+
+      // Notify client of new policy rules
+      broadcastToDevice(dev.deviceId, {
+        type: 'POLICY_UPDATED',
+        deviceId: dev.deviceId,
+        policy: updatedDev.policy,
+        signature,
+        signedPayload: payload
+      });
+
+      res.json({ success: true, policy: updatedDev.policy });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // 11. Client reports tamper or bypass alert
+  router.post('/api/devices/:id/alerts', (req, res) => {
+    const dev = authenticateClient(req, res, req.params.id);
+    if (!dev) return;
+
+    const { alertType, details } = req.body;
+    if (!alertType) return res.status(400).json({ error: 'alertType is required' });
+
+    const alert = store.addAlert(dev.deviceId, alertType, details);
+
+    console.warn(`[SECURITY ALERT] Device ${dev.deviceId}: ${alertType} - ${details}`);
+
+    // Broadcast alert directly to Controller
+    broadcastToDevice(dev.deviceId, {
+      type: 'TAMPER_ALERT',
+      deviceId: dev.deviceId,
+      alert
+    }, 'controller');
+
+    res.json({ success: true, alert });
+  });
+
+  // 12. Controller acknowledges alerts
+  router.post('/api/devices/:id/alerts/ack', (req, res) => {
+    const dev = authenticateController(req, res, req.params.id);
+    if (!dev) return;
+    if (!dev.authenticatedController.permissions.canAckAlerts) {
+      return res.status(403).json({ error: 'Unauthorized: Permission denied' });
+    }
+
+    store.acknowledgeAlerts(dev.deviceId);
+    res.json({ success: true });
+  });
+
+  // --- HTTP & WEBSOCKET SERVER CREATION ---
+  const requestHandler = createDispatcher(router);
+  const server = http.createServer(requestHandler);
+  const wss = new WebSocketServer({ server, path: '/ws' });
+
+  wss.on('connection', (ws) => {
+    ws.isAlive = true;
+    ws.on('pong', () => { ws.isAlive = true; });
+
+    ws.on('error', (err) => {
+      console.error('[WS Error]:', err.message);
+    });
+    ws.on('message', (message) => {
+      try {
+        const raw = message.toString();
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data.type === 'IDENTIFY') {
+          const { role, deviceId, authToken, clientToken } = data;
+
+          if (role === 'controller') {
+            if (!deviceId) {
+              ws.send(JSON.stringify({ type: 'ERROR', error: 'Unauthorized: Controller not verified for this device' }));
+              ws.close(4001, 'Unauthorized');
+              return;
+            }
+            const dev = store.getDevice(deviceId);
+            let authenticated = false;
+            
+            // Legacy token check
+            if (dev && dev.isPaired && dev.authToken && safeCompareTokens(authToken, dev.authToken)) {
+              authenticated = true;
+            } else if (dev && dev.isPaired && dev.controllers) {
+              // New controller token check
+              for (const controller of Object.values(dev.controllers)) {
+                if (safeCompareTokens(authToken, controller.authToken)) {
+                  authenticated = true;
+                  break;
+                }
+              }
+            }
+
+            if (!dev || !dev.isPaired || !authenticated) {
+              ws.send(JSON.stringify({ type: 'ERROR', error: 'Unauthorized: Controller not verified for this device' }));
+              ws.close(4001, 'Unauthorized');
+              return;
+            }
+
+            connections.set(ws, { role, deviceId, authenticated: true });
+            console.log(`[WS] Connection identified: controller for device ${deviceId}`);
+            ws.send(JSON.stringify({ type: 'DEVICE_STATE', device: dev }));
+            return;
+          }
+
+          if (role === 'client') {
+            if (deviceId) {
+              const dev = store.getDevice(deviceId);
+              if (dev && dev.clientToken && !safeCompareTokens(clientToken, dev.clientToken)) {
+                ws.send(JSON.stringify({ type: 'ERROR', error: 'Unauthorized: Client token invalid' }));
+                ws.close(4001, 'Unauthorized');
+                return;
+              }
+            }
+            connections.set(ws, { role, deviceId, authenticated: true });
+            console.log(`[WS] Connection identified: client for device ${deviceId || 'ALL'}`);
+            return;
+          }
+
+          connections.set(ws, { role: role || 'unknown', deviceId });
+        }
+      } catch (err) {
+        console.error('[WS Message Error]:', err.message);
+      }
+    });
+
+    ws.on('close', () => {
+      connections.delete(ws);
+    });
+  });
+
+  const heartbeatInterval = setInterval(() => {
+    wss.clients.forEach((ws) => {
+      if (ws.isAlive === false) return ws.terminate();
+      ws.isAlive = false;
+      ws.ping();
+    });
+  }, 30000);
+
+  wss.on('close', () => clearInterval(heartbeatInterval));
+
+  return { server, wss, router, connections, broadcastToDevice };
+}
+
+// Start server when executed directly
+const isMain = process.argv[1] === fileURLToPath(import.meta.url);
+if (isMain) {
+  const PORT = process.env.PORT || 3001;
+  const { server } = createServerApp(PORT);
+  if (process.env.PORT && isNaN(Number(process.env.PORT))) {
+    server.listen(process.env.PORT, () => {
+      console.log(`🛡️  PartLock Server running on port/socket: ${process.env.PORT}`);
+    });
+  } else {
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`====================================================`);
+      console.log(`🛡️  PartLock Server running on http://0.0.0.0:${PORT}`);
+      console.log(`📡 WebSocket endpoint at ws://0.0.0.0:${PORT}/ws`);
+      console.log(`🔐 ECC Verification: ECDSA P-256 enabled (Pure MIT)`);
+      console.log(`⏳ Fail-Safe Max Lock TTL: 72 Hours (3 Days)`);
+      console.log(`====================================================`);
+    });
   }
-});
-
-// 10. Client reports tamper or bypass alert
-app.post('/api/devices/:id/alerts', (req, res) => {
-  const { alertType, details } = req.body;
-  if (!alertType) return res.status(400).json({ error: 'alertType is required' });
-
-  const alert = store.addAlert(req.params.id, alertType, details);
-  if (!alert) return res.status(404).json({ error: 'Device not found' });
-
-  console.warn(`[SECURITY ALERT] Device ${req.params.id}: ${alertType} - ${details}`);
-
-  // Broadcast alert directly to Controller
-  broadcastToDevice(req.params.id, {
-    type: 'TAMPER_ALERT',
-    deviceId: req.params.id,
-    alert
-  }, 'controller');
-
-  res.json({ success: true, alert });
-});
-
-// 11. Controller acknowledges alerts
-app.post('/api/devices/:id/alerts/ack', (req, res) => {
-  store.acknowledgeAlerts(req.params.id);
-  res.json({ success: true });
-});
-
-// Start Server (supports both Phusion Passenger UNIX sockets and standard TCP ports)
-if (process.env.PORT) {
-  server.listen(process.env.PORT, () => {
-    console.log(`🛡️  PartLock Server running on port/socket: ${process.env.PORT}`);
-  });
-} else {
-  server.listen(PORT, HOST, () => {
-    console.log(`====================================================`);
-    console.log(`🛡️  PartLock Server running on http://${HOST}:${PORT}`);
-    console.log(`📡 WebSocket endpoint at ws://${HOST}:${PORT}/ws`);
-    console.log(`🔐 ECC Verification: ECDSA P-256 enabled`);
-    console.log(`⏳ Fail-Safe Max Lock TTL: 72 Hours (3 Days)`);
-    console.log(`====================================================`);
-  });
 }

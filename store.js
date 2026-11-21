@@ -1,17 +1,18 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DATA_FILE = path.join(__dirname, 'data.json');
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
 
 const MAX_LOCK_DURATION_MS = 3 * 24 * 60 * 60 * 1000; // 3 Days in milliseconds (259,200,000 ms)
 
 class Store {
   constructor() {
     this.devices = new Map(); // deviceId -> deviceData
-    this.usedNonces = new Set(); // Prevent replay attacks
+    this.usedNonces = new Map(); // nonce -> timestamp (with TTL cleanup)
     this.load();
   }
 
@@ -21,6 +22,10 @@ class Store {
         const raw = fs.readFileSync(DATA_FILE, 'utf-8');
         const parsed = JSON.parse(raw);
         for (const [id, data] of Object.entries(parsed.devices || {})) {
+          // If legacy plaintext app array is present, wipe to null to maintain zero plaintext on server
+          if (Array.isArray(data.apps)) {
+            data.apps = null;
+          }
           this.devices.set(id, data);
         }
         console.log(`[Store] Loaded ${this.devices.size} device records from disk.`);
@@ -41,20 +46,54 @@ class Store {
     }
   }
 
+  // Check and purge expired nonces older than 10 minutes (TTL)
+  checkAndRecordNonce(nonce, timestamp = Date.now()) {
+    if (!nonce || typeof nonce !== 'string') {
+      throw new Error('Nonce is required');
+    }
+
+    // ATOMIC LOCKING: Synchronous operations on a single-threaded Node.js event loop
+    // act as a mutex for this memory, preventing race conditions here.
+    if (this.usedNonces.has(nonce)) {
+      throw new Error('Replay attack detected: Nonce already used');
+    }
+    
+    // Purge logic
+    const now = Date.now();
+    for (const [n, ts] of this.usedNonces.entries()) {
+      if (now - ts > 10 * 60 * 1000) {
+        this.usedNonces.delete(n);
+      }
+    }
+    
+    this.usedNonces.set(nonce, timestamp);
+  }
+
+  isBase64(str) {
+    if (typeof str !== 'string' || str.length === 0) return false;
+    const base64Regex = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+    return base64Regex.test(str);
+  }
+
   // Create a pending pairing request from client
-  createPairingCode(deviceId, deviceName = 'Xiaomi Device') {
+  createPairingCode(deviceId, deviceName = 'Android Device', clientPublicKey = null) {
+    if (!deviceId) throw new Error('deviceId is required');
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     const existing = this.devices.get(deviceId) || {};
+    const clientToken = existing.clientToken || crypto.randomBytes(32).toString('hex');
 
     const deviceData = {
       ...existing,
       deviceId,
       deviceName,
+      clientPublicKey: clientPublicKey || existing.clientPublicKey || null,
+      clientToken,
       pairingCode: code,
+      pairingCodeExpiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes TTL
       isPaired: existing.isPaired || false,
-      controllerPublicKey: existing.controllerPublicKey || null,
+      controllers: existing.controllers || {}, // Map: controllerPublicKey -> { publicKey, authToken, name, permissions }
       lastSeen: Date.now(),
-      apps: existing.apps || [],
+      apps: (existing.apps && existing.apps.e2e) ? existing.apps : null,
       policy: existing.policy || {
         allowedPackages: ['com.android.phone', 'com.android.calculator2', 'com.miui.calculator'],
         blockedPackages: []
@@ -63,23 +102,48 @@ class Store {
         isLocked: false,
         lockedAt: null,
         expiresAt: null,
-        sessionNonce: null
+        sessionNonce: null,
+        reason: null
       },
       alerts: existing.alerts || []
     };
 
     this.devices.set(deviceId, deviceData);
     this.save();
-    return code;
+    return { pairingCode: code, clientToken };
   }
 
-  // Pair controller with client via pairing code
+  // Pair controller with client via pairing code and controller public key
   pairWithCode(pairingCode, controllerPublicKey) {
+    const now = Date.now();
     for (const [id, dev] of this.devices.entries()) {
       if (dev.pairingCode === pairingCode) {
+        if (dev.pairingCodeExpiresAt && now > dev.pairingCodeExpiresAt) {
+          // Explicitly clear expired code
+          dev.pairingCode = null;
+          dev.pairingCodeExpiresAt = null;
+          this.devices.set(id, dev);
+          this.save();
+          return null; // Expired code
+        }
+        
+        // Single-consumer atomicity check
+        if (!dev.pairingCode) return null; // Already consumed
+        
         dev.isPaired = true;
-        dev.controllerPublicKey = controllerPublicKey;
+        
+        // Add new controller
+        dev.controllers[controllerPublicKey] = {
+          publicKey: controllerPublicKey,
+          authToken: crypto.randomBytes(32).toString('hex'),
+          name: 'Controller',
+          permissions: { canLock: true, canUnlock: true, canUpdatePolicy: true, canAckAlerts: true }
+        };
+        // Synchronize legacy device authToken with the newly created controller token for backward compatibility
+        dev.authToken = dev.controllers[controllerPublicKey].authToken;
+        
         dev.pairingCode = null; // Consume code
+        dev.pairingCodeExpiresAt = null;
         this.devices.set(id, dev);
         this.save();
         return dev;
@@ -90,7 +154,10 @@ class Store {
 
   getDevice(deviceId) {
     const dev = this.devices.get(deviceId);
-    if (!dev) return null;
+    if (!dev) {
+        console.error(`[StoreDebug] Device ${deviceId} not found. Map size: ${this.devices.size}`);
+        return null;
+    }
     this.checkFailSafeExpiration(dev);
     return dev;
   }
@@ -104,39 +171,79 @@ class Store {
     return list;
   }
 
-  updateAppInventory(deviceId, apps) {
+  findDevicesByAuthToken(authToken) {
+    if (!authToken) return [];
+    const result = [];
+    for (const dev of this.devices.values()) {
+      this.checkFailSafeExpiration(dev);
+      if (dev.authToken === authToken) {
+        result.push(dev);
+      }
+    }
+    return result;
+  }
+
+  // Update client app inventory strictly with opaque ciphertext
+  updateAppInventory(deviceId, encryptedPayload) {
     const dev = this.devices.get(deviceId);
     if (!dev) return false;
-    dev.apps = apps;
+
+    // Strict validation: Reject plaintext arrays or invalid ciphertext objects
+    if (
+      !encryptedPayload ||
+      Array.isArray(encryptedPayload) ||
+      Array.isArray(encryptedPayload.apps) ||
+      encryptedPayload.e2e !== true ||
+      typeof encryptedPayload.iv !== 'string' ||
+      typeof encryptedPayload.ciphertext !== 'string' ||
+      typeof encryptedPayload.tag !== 'string' ||
+      !this.isBase64(encryptedPayload.iv) ||
+      !this.isBase64(encryptedPayload.ciphertext) ||
+      !this.isBase64(encryptedPayload.tag)
+    ) {
+      throw new Error('Invalid encrypted payload structure. Expected { e2e: true, iv, ciphertext, tag } with valid Base64');
+    }
+
+    dev.apps = {
+      e2e: true,
+      iv: encryptedPayload.iv,
+      ciphertext: encryptedPayload.ciphertext,
+      tag: encryptedPayload.tag,
+      updatedAt: Date.now()
+    };
     dev.lastSeen = Date.now();
     this.devices.set(deviceId, dev);
     this.save();
     return true;
   }
 
+  getAppInventory(deviceId) {
+    const dev = this.devices.get(deviceId);
+    if (!dev || !dev.apps) return null;
+    return dev.apps;
+  }
+
   // Check and apply 3-day automatic fail-safe unlock
   checkFailSafeExpiration(dev) {
     if (dev.lockState && dev.lockState.isLocked) {
       const now = Date.now();
-      if (now >= dev.lockState.expiresAt) {
+      if (dev.lockState.expiresAt && now >= dev.lockState.expiresAt) {
         console.log(`[Store] 3-Day Fail-Safe triggered for device ${dev.deviceId}. Auto-unlocking.`);
         dev.lockState.isLocked = false;
         dev.lockState.lockedAt = null;
         dev.lockState.expiresAt = null;
         dev.lockState.autoUnlocked = true;
-        this.save();
+        // Do not save here to avoid I/O blocking in read-only requests
       }
     }
   }
 
-  lockDevice(deviceId, params, nonce) {
+  lockDevice(deviceId, params = {}, nonce) {
     const dev = this.devices.get(deviceId);
     if (!dev) return null;
 
-    if (this.usedNonces.has(nonce)) {
-      throw new Error('Replay attack detected: Nonce already used');
-    }
-    this.usedNonces.add(nonce);
+    // Nonce check is already performed in server.js
+    // this.checkAndRecordNonce(nonce, Date.now());
 
     const now = Date.now();
     // Cap lock duration strictly at 3 days (MAX_LOCK_DURATION_MS)
@@ -163,10 +270,8 @@ class Store {
     const dev = this.devices.get(deviceId);
     if (!dev) return null;
 
-    if (this.usedNonces.has(nonce)) {
-      throw new Error('Replay attack detected: Nonce already used');
-    }
-    this.usedNonces.add(nonce);
+    // Nonce check is already performed in server.js
+    // this.checkAndRecordNonce(nonce, Date.now());
 
     dev.lockState = {
       isLocked: false,
@@ -185,10 +290,8 @@ class Store {
     const dev = this.devices.get(deviceId);
     if (!dev) return null;
 
-    if (this.usedNonces.has(nonce)) {
-      throw new Error('Replay attack detected: Nonce already used');
-    }
-    this.usedNonces.add(nonce);
+    // Nonce check is already performed in server.js
+    // this.checkAndRecordNonce(nonce, Date.now());
 
     dev.policy.allowedPackages = allowedPackages;
     dev.policy.blockedPackages = blockedPackages;

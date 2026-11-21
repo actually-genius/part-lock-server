@@ -22,26 +22,25 @@ console.log('   Public Key Base64:', pubKeyBase64.substring(0, 40) + '...');
 
 // 2. Client registers pairing code
 const testDeviceId = 'xiaomi_13_pro_partner';
-const pin = store.createPairingCode(testDeviceId, 'Xiaomi 13 Pro');
-console.log(`✅ 2. Client generated 6-digit PIN: ${pin}`);
+const { pairingCode } = store.createPairingCode(testDeviceId, 'Xiaomi 13 Pro');
+console.log(`✅ 2. Client generated 6-digit PIN: ${pairingCode}`);
 
 // 3. Controller completes pairing
-const pairedDev = store.pairWithCode(pin, pubKeyBase64);
-if (!pairedDev || pairedDev.controllerPublicKey !== pubKeyBase64) {
+const pairedDev = store.pairWithCode(pairingCode, pubKeyBase64);
+if (!pairedDev || !pairedDev.controllers[pubKeyBase64]) {
   throw new Error('Pairing verification failed');
 }
 console.log('✅ 3. Controller confirmed pairing with ECC Public Key');
 
-// 4. Client uploads scanned apps
-const sampleApps = [
-  { packageName: 'com.instagram.android', label: 'Instagram', isSystemApp: false, category: 'Social' },
-  { packageName: 'com.zhiliaoapp.musically', label: 'TikTok', isSystemApp: false, category: 'Social' },
-  { packageName: 'com.android.calculator2', label: 'Calculator', isSystemApp: true, category: 'Productivity' },
-  { packageName: 'com.google.android.apps.docs', label: 'Google Docs', isSystemApp: false, category: 'Productivity' },
-  { packageName: 'com.android.phone', label: 'Phone', isSystemApp: true, category: 'Communication' }
-];
-store.updateAppInventory(testDeviceId, sampleApps);
-console.log(`✅ 4. Synced ${sampleApps.length} installed apps from partner device`);
+// 4. Client uploads encrypted app inventory
+const encryptedApps = {
+  e2e: true,
+  iv: Buffer.from('123456789012').toString('base64'),
+  ciphertext: Buffer.from('encrypted_app_data_here').toString('base64'),
+  tag: Buffer.from('1234567890123456').toString('base64')
+};
+store.updateAppInventory(testDeviceId, encryptedApps);
+console.log('✅ 4. Synced encrypted app inventory from partner device');
 
 // 5. Controller cryptographically signs a LOCK command
 const now = Date.now();
@@ -69,7 +68,7 @@ console.log('✅ 5. Controller cryptographically signed LOCK_DEVICE payload');
 console.log('   Signature Base64:', signatureBase64.substring(0, 40) + '...');
 
 // 6. Verify signature against stored controller public key
-const isSigValid = verifySignature(pairedDev.controllerPublicKey, lockPayload, signatureBase64);
+const isSigValid = verifySignature(pubKeyBase64, lockPayload, signatureBase64);
 if (!isSigValid) throw new Error('ECC Signature verification rejected a valid controller signature!');
 console.log('✅ 6. Server verified Controller ECDSA signature against pinned public key');
 
@@ -107,7 +106,7 @@ unlockSigner.update(unlockCanonical);
 unlockSigner.end();
 const unlockSignature = unlockSigner.sign(privateKey, 'base64');
 
-const isUnlockValid = verifySignature(pairedDev.controllerPublicKey, unlockPayload, unlockSignature);
+const isUnlockValid = verifySignature(pubKeyBase64, unlockPayload, unlockSignature);
 if (!isUnlockValid) throw new Error('Unlock signature verification failed');
 
 const unlockedDev = store.unlockDevice(testDeviceId, unlockNonce);

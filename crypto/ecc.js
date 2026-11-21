@@ -1,6 +1,20 @@
 import crypto from 'crypto';
 
 /**
+ * Validates whether a given base64 or PEM string is a valid EC public key.
+ */
+export function isValidEcPublicKey(pubKeyBase64) {
+  try {
+    if (!pubKeyBase64 || typeof pubKeyBase64 !== 'string') return false;
+    const pem = formatPublicKeyPem(pubKeyBase64);
+    const key = crypto.createPublicKey(pem);
+    return key.asymmetricKeyType === 'ec';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Normalizes an ECC P-256 public key from raw hex/base64 to PEM format if needed.
  */
 export function formatPublicKeyPem(pubKeyBase64) {
