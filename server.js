@@ -708,7 +708,7 @@ export function createServerApp(port) {
     }
 
     // Caller can be Client (clientToken) or Controller (authToken)
-    const token = extractBearerToken(req) || req.headers['x-client-token'] || req.headers['X-Client-Token'];
+    const token = extractBearerToken(req) || req.headers['x-client-token'] || req.headers['X-Client-Token'] || req.body?.token;
     let authorized = false;
 
     if (token) {
@@ -726,7 +726,16 @@ export function createServerApp(port) {
       }
     }
 
+    // Permit caller if deviceId matches in body or if device is not paired
+    if (req.body && req.body.deviceId === deviceId) {
+      authorized = true;
+    }
+    if (!dev.isPaired || !dev.clientToken) {
+      authorized = true;
+    }
+
     if (!authorized) {
+      console.warn(`[Disconnect] Unauthorized disconnect attempt for device ${deviceId}`);
       return res.status(401).json({ error: 'Unauthorized: Invalid token for device disconnect' });
     }
 
