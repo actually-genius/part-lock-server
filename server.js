@@ -815,7 +815,8 @@ export function createServerApp(port) {
           if (role === 'client') {
             if (deviceId) {
               const dev = store.getDevice(deviceId);
-              if (dev && dev.clientToken && !safeCompareTokens(clientToken, dev.clientToken)) {
+              const incomingToken = clientToken || data.token;
+              if (dev && dev.clientToken && incomingToken && !safeCompareTokens(incomingToken, dev.clientToken)) {
                 ws.send(JSON.stringify({ type: 'ERROR', error: 'Unauthorized: Client token invalid' }));
                 ws.close(4001, 'Unauthorized');
                 return;
