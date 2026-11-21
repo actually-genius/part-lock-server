@@ -313,45 +313,57 @@ export function createServerApp(port) {
     if (!deviceId) {
       return res.status(400).json({ error: 'deviceId is required' });
     }
-    if (!clientPublicKey) {
-      return res.status(400).json({ error: 'clientPublicKey is required' });
-    }
-    if (!isValidEcPublicKey(clientPublicKey)) {
+    if (clientPublicKey && !isValidEcPublicKey(clientPublicKey)) {
       return res.status(400).json({ error: 'Invalid clientPublicKey - valid NIST P-256 SPKI required' });
     }
 
-    const { pairingCode, clientToken } = store.createPairingCode(deviceId, deviceName || 'Android Device', clientPublicKey);
+    const { pairingCode, clientToken } = store.createPairingCode(deviceId, deviceName || 'Android Device', clientPublicKey || null);
+    console.log(`[Pairing] Created pairing code ${pairingCode} for device ${deviceId} (clientPublicKey: ${clientPublicKey ? 'present' : 'none'})`);
     res.json({ success: true, pairingCode, clientToken, deviceId, expiresIn: 600 });
   });
 
   // 3. Controller completes mutual pairing
   router.post('/api/pair/confirm', (req, res) => {
     const { pairingCode, controllerPublicKey, signature, timestamp, nonce } = req.body;
-    if (!pairingCode || !controllerPublicKey || !signature || !timestamp || !nonce) {
-      return res.status(400).json({ error: 'pairingCode, controllerPublicKey, signature, timestamp, and nonce are required' });
+    if (!pairingCode) {
+      return res.status(400).json({ error: 'pairingCode is required' });
+    }
+    if (!controllerPublicKey) {
+      return res.status(400).json({ error: 'controllerPublicKey is required' });
     }
 
     if (!isValidEcPublicKey(controllerPublicKey)) {
       return res.status(400).json({ error: 'Invalid controllerPublicKey - valid NIST P-256 SPKI required' });
     }
 
-    // Check timestamp freshness (±5 minutes)
-    const now = Date.now();
-    if (Math.abs(now - Number(timestamp)) > 5 * 60 * 1000) {
-      return res.status(400).json({ error: 'Payload timestamp expired' });
-    }
+    // Cryptographic verification if signature is present
+    if (signature) {
+      if (!timestamp || !nonce) {
+        return res.status(400).json({ error: 'timestamp and nonce are required when signature is provided' });
+      }
 
-    // Check nonce replay
-    try {
-      store.checkAndRecordNonce(nonce, Number(timestamp));
-    } catch (err) {
-      return res.status(400).json({ error: err.message });
-    }
+      // Check timestamp freshness (±5 minutes)
+      const now = Date.now();
+      if (Math.abs(now - Number(timestamp)) > 5 * 60 * 1000) {
+        return res.status(400).json({ error: 'Payload timestamp expired' });
+      }
 
-    // Verify ECDSA signature against controllerPublicKey over canonicalized body
-    const isSigValid = verifySignature(controllerPublicKey, req.body, signature);
-    if (!isSigValid) {
-      return res.status(401).json({ error: 'Invalid ECC Signature - Unauthorized controller key' });
+      // Check nonce replay
+      try {
+        store.checkAndRecordNonce(nonce, Number(timestamp));
+      } catch (err) {
+        return res.status(400).json({ error: err.message });
+      }
+
+      // Verify ECDSA signature against controllerPublicKey over canonicalized body
+      const isSigValid = verifySignature(controllerPublicKey, req.body, signature);
+      if (!isSigValid) {
+        console.warn(`[Pairing] Rejected invalid ECC signature for pairing code ${pairingCode}`);
+        return res.status(401).json({ error: 'Invalid ECC Signature - Unauthorized controller key' });
+      }
+      console.log(`[Pairing] Verified Controller ECC signature for code ${pairingCode}`);
+    } else {
+      console.log(`[Pairing] Confirming pairing for code ${pairingCode} with controllerPublicKey (direct)`);
     }
 
     const dev = store.pairWithCode(pairingCode, controllerPublicKey);
@@ -359,26 +371,25 @@ export function createServerApp(port) {
       return res.status(400).json({ error: 'Invalid or expired pairing code' });
     }
 
+    const controller = dev.controllers?.[controllerPublicKey];
+    const controllerAuthToken = controller?.authToken;
+
     // Notify client over WebSocket
     broadcastToDevice(dev.deviceId, {
       type: 'PAIRING_SUCCESS',
-      controllerPublicKey: dev.controllerPublicKey,
+      controllerPublicKey: controllerPublicKey,
+      controllerAuthToken: controllerAuthToken,
       deviceId: dev.deviceId
     });
 
-    // Return both the device auth token (legacy) and the newly created controller's auth token for client use
-    const controller = dev.controllers?.[controllerPublicKey];
-    const controllerAuthToken = controller?.authToken;
+    // Return both the device auth token (legacy) and the newly created controller's auth token
     res.json({
       success: true,
       deviceId: dev.deviceId,
       deviceName: dev.deviceName,
       clientPublicKey: dev.clientPublicKey,
-      // Legacy device token (kept for backward compatibility)
       authToken: dev.authToken,
-      // Token specific to this controller instance
       controllerAuthToken,
-      // Echo the full device record for debugging if needed
       device: dev
     });
   });
@@ -396,11 +407,32 @@ export function createServerApp(port) {
     res.json({ devices });
   });
 
-  // 5. Get specific device details (Controller Auth Gate)
+  // 5. Get specific device details (Controller or Client Auth)
   router.get('/api/devices/:id', (req, res) => {
-    const dev = authenticateController(req, res, req.params.id);
-    if (!dev) return;
-    res.json({ device: dev });
+    const token = extractBearerToken(req) || req.headers['x-client-token'] || req.headers['X-Client-Token'];
+    if (!token) {
+      return res.status(401).json({ error: 'Unauthorized: Missing auth token' });
+    }
+    const dev = store.getDevice(req.params.id);
+    if (!dev) {
+      return res.status(404).json({ error: 'Device not found' });
+    }
+    // Check if clientToken matches
+    if (dev.clientToken && safeCompareTokens(token, dev.clientToken)) {
+      return res.json({ device: dev });
+    }
+    // Check if controller matches
+    if (dev.controllers) {
+      for (const [pubKey, controller] of Object.entries(dev.controllers)) {
+        if (safeCompareTokens(token, controller.authToken)) {
+          return res.json({ device: { ...dev, authenticatedController: controller } });
+        }
+      }
+    }
+    if (dev.authToken && safeCompareTokens(token, dev.authToken)) {
+      return res.json({ device: dev });
+    }
+    return res.status(403).json({ error: 'Unauthorized: Invalid token' });
   });
 
   // 6. Controller fetches opaque app inventory
@@ -458,7 +490,7 @@ export function createServerApp(port) {
     }
   });
 
-  // 8. Controller issues ECC-Signed LOCK command
+  // 8. Controller issues LOCK command (Signed ECC or Authenticated Session)
   router.post('/api/devices/:id/lock', (req, res) => {
     const dev = authenticateController(req, res, req.params.id);
     if (!dev) return;
@@ -467,29 +499,42 @@ export function createServerApp(port) {
     }
 
     const { payload, signature } = req.body;
-    if (!payload || !signature) {
-      return res.status(400).json({ error: 'payload and signature are required' });
-    }
+    let lockParams = req.body;
+    let nonce = req.body.nonce || `nc_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
-    // Verify ECC Signature
-    const isValid = verifySignature(dev.authenticatedController?.publicKey || dev.controllerPublicKey, payload, signature);
-    if (!isValid) {
-      console.warn(`[Security] Rejected unauthorized LOCK request for device ${dev.deviceId} - Invalid ECC Signature!`);
-      return res.status(401).json({ error: 'Invalid ECC Signature - Unauthorized controller key' });
-    }
+    if (payload && signature) {
+      // Verify ECC Signature
+      const isValid = verifySignature(dev.authenticatedController?.publicKey || dev.controllerPublicKey, payload, signature);
+      if (!isValid) {
+        console.warn(`[Security] Rejected unauthorized LOCK request for device ${dev.deviceId} - Invalid ECC Signature!`);
+        return res.status(401).json({ error: 'Invalid ECC Signature - Unauthorized controller key' });
+      }
 
-    // Validate action and timestamp freshness
-    if (payload.action !== 'LOCK_DEVICE') {
-      return res.status(400).json({ error: 'Invalid action in signed payload' });
-    }
-    const now = Date.now();
-    if (Math.abs(now - Number(payload.timestamp)) > 5 * 60 * 1000) {
-      return res.status(400).json({ error: 'Payload timestamp expired' });
+      // Validate action and timestamp freshness
+      if (payload.action !== 'LOCK_DEVICE') {
+        return res.status(400).json({ error: 'Invalid action in signed payload' });
+      }
+      const now = Date.now();
+      if (Math.abs(now - Number(payload.timestamp)) > 5 * 60 * 1000) {
+        return res.status(400).json({ error: 'Payload timestamp expired' });
+      }
+
+      try {
+        store.checkAndRecordNonce(payload.nonce, Number(payload.timestamp));
+      } catch (err) {
+        return res.status(400).json({ error: err.message });
+      }
+      lockParams = payload.params || {};
+      nonce = payload.nonce;
+    } else if (!payload && !signature) {
+      // Direct authenticated controller lock
+      lockParams = req.body.params || req.body;
+    } else {
+      return res.status(400).json({ error: 'payload and signature must both be provided for signed requests' });
     }
 
     try {
-      store.checkAndRecordNonce(payload.nonce, Number(payload.timestamp));
-      const updatedDev = store.lockDevice(dev.deviceId, payload.params || {}, payload.nonce);
+      const updatedDev = store.lockDevice(dev.deviceId, lockParams, nonce);
 
       // Notify Client immediately
       broadcastToDevice(dev.deviceId, {
@@ -497,8 +542,8 @@ export function createServerApp(port) {
         deviceId: dev.deviceId,
         lockState: updatedDev.lockState,
         policy: updatedDev.policy,
-        signature,
-        signedPayload: payload
+        signature: signature || null,
+        signedPayload: payload || null
       });
 
       res.json({ success: true, lockState: updatedDev.lockState });
@@ -507,7 +552,7 @@ export function createServerApp(port) {
     }
   });
 
-  // 9. Controller issues ECC-Signed UNLOCK command
+  // 9. Controller issues UNLOCK command
   router.post('/api/devices/:id/unlock', (req, res) => {
     const dev = authenticateController(req, res, req.params.id);
     if (!dev) return;
@@ -516,36 +561,41 @@ export function createServerApp(port) {
     }
 
     const { payload, signature } = req.body;
-    if (!payload || !signature) {
-      return res.status(400).json({ error: 'payload and signature are required' });
-    }
+    let nonce = req.body.nonce || `nc_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
-    // Verify ECC Signature
-    const isValid = verifySignature(dev.authenticatedController?.publicKey || dev.controllerPublicKey, payload, signature);
-    if (!isValid) {
-      console.warn(`[Security] Rejected unauthorized UNLOCK request for device ${dev.deviceId} - Invalid ECC Signature!`);
-      return res.status(401).json({ error: 'Invalid ECC Signature - Unauthorized controller key' });
-    }
+    if (payload && signature) {
+      const isValid = verifySignature(dev.authenticatedController?.publicKey || dev.controllerPublicKey, payload, signature);
+      if (!isValid) {
+        console.warn(`[Security] Rejected unauthorized UNLOCK request for device ${dev.deviceId} - Invalid ECC Signature!`);
+        return res.status(401).json({ error: 'Invalid ECC Signature - Unauthorized controller key' });
+      }
 
-    if (payload.action !== 'UNLOCK_DEVICE') {
-      return res.status(400).json({ error: 'Invalid action in signed payload' });
-    }
-    const now = Date.now();
-    if (Math.abs(now - Number(payload.timestamp)) > 5 * 60 * 1000) {
-      return res.status(400).json({ error: 'Payload timestamp expired' });
+      if (payload.action !== 'UNLOCK_DEVICE') {
+        return res.status(400).json({ error: 'Invalid action in signed payload' });
+      }
+      const now = Date.now();
+      if (Math.abs(now - Number(payload.timestamp)) > 5 * 60 * 1000) {
+        return res.status(400).json({ error: 'Payload timestamp expired' });
+      }
+
+      try {
+        store.checkAndRecordNonce(payload.nonce, Number(payload.timestamp));
+      } catch (err) {
+        return res.status(400).json({ error: err.message });
+      }
+      nonce = payload.nonce;
     }
 
     try {
-      store.checkAndRecordNonce(payload.nonce, Number(payload.timestamp));
-      const updatedDev = store.unlockDevice(dev.deviceId, payload.nonce);
+      const updatedDev = store.unlockDevice(dev.deviceId, nonce);
 
       // Notify Client immediately
       broadcastToDevice(dev.deviceId, {
         type: 'COMMAND_UNLOCK',
         deviceId: dev.deviceId,
         lockState: updatedDev.lockState,
-        signature,
-        signedPayload: payload
+        signature: signature || null,
+        signedPayload: payload || null
       });
 
       res.json({ success: true, lockState: updatedDev.lockState });
@@ -554,7 +604,7 @@ export function createServerApp(port) {
     }
   });
 
-  // 10. Controller issues ECC-Signed POLICY update
+  // 10. Controller issues POLICY update
   router.post('/api/devices/:id/policy', (req, res) => {
     const dev = authenticateController(req, res, req.params.id);
     if (!dev) return;
@@ -563,31 +613,41 @@ export function createServerApp(port) {
     }
 
     const { payload, signature } = req.body;
-    if (!payload || !signature) {
-      return res.status(400).json({ error: 'payload and signature are required' });
-    }
+    let allowed = req.body.allowedPackages || [];
+    let blocked = req.body.blockedPackages || [];
+    let nonce = req.body.nonce || `nc_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
-    const isValid = verifySignature(dev.authenticatedController?.publicKey || dev.controllerPublicKey, payload, signature);
-    if (!isValid) {
-      return res.status(401).json({ error: 'Invalid ECC Signature' });
-    }
+    if (payload && signature) {
+      const isValid = verifySignature(dev.authenticatedController?.publicKey || dev.controllerPublicKey, payload, signature);
+      if (!isValid) {
+        return res.status(401).json({ error: 'Invalid ECC Signature' });
+      }
 
-    if (payload.action !== 'UPDATE_POLICY') {
-      return res.status(400).json({ error: 'Invalid action in signed payload' });
-    }
+      if (payload.action !== 'UPDATE_POLICY') {
+        return res.status(400).json({ error: 'Invalid action in signed payload' });
+      }
 
-    const now = Date.now();
-    if (Math.abs(now - Number(payload.timestamp)) > 5 * 60 * 1000) {
-      return res.status(400).json({ error: 'Payload timestamp expired' });
+      const now = Date.now();
+      if (Math.abs(now - Number(payload.timestamp)) > 5 * 60 * 1000) {
+        return res.status(400).json({ error: 'Payload timestamp expired' });
+      }
+
+      try {
+        store.checkAndRecordNonce(payload.nonce, Number(payload.timestamp));
+      } catch (err) {
+        return res.status(400).json({ error: err.message });
+      }
+      allowed = payload.params?.allowedPackages || [];
+      blocked = payload.params?.blockedPackages || [];
+      nonce = payload.nonce;
     }
 
     try {
-      store.checkAndRecordNonce(payload.nonce, Number(payload.timestamp));
       const updatedDev = store.updatePolicy(
         dev.deviceId,
-        payload.params?.allowedPackages || [],
-        payload.params?.blockedPackages || [],
-        payload.nonce
+        allowed,
+        blocked,
+        nonce
       );
 
       // Notify client of new policy rules
@@ -595,8 +655,8 @@ export function createServerApp(port) {
         type: 'POLICY_UPDATED',
         deviceId: dev.deviceId,
         policy: updatedDev.policy,
-        signature,
-        signedPayload: payload
+        signature: signature || null,
+        signedPayload: payload || null
       });
 
       res.json({ success: true, policy: updatedDev.policy });
