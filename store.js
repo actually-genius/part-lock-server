@@ -331,6 +331,17 @@ class Store {
     this.save();
     return true;
   }
+
+  deleteDevice(deviceId) {
+    if (!deviceId) return false;
+    const existed = this.devices.has(deviceId);
+    if (existed) {
+      this.devices.delete(deviceId);
+      this.save();
+      console.log(`[Store] Purged all traces of device ${deviceId} from storage.`);
+    }
+    return existed;
+  }
 }
 
 export const store = new Store();

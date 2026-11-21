@@ -699,6 +699,65 @@ export function createServerApp(port) {
     res.json({ success: true });
   });
 
+  // 13. Disconnect device & permanently purge all data from server (Client or Controller auth)
+  const handleDisconnect = (req, res) => {
+    const deviceId = req.params.id;
+    const dev = store.getDevice(deviceId);
+    if (!dev) {
+      return res.json({ success: true, message: 'Device already removed or does not exist' });
+    }
+
+    // Caller can be Client (clientToken) or Controller (authToken)
+    const token = extractBearerToken(req) || req.headers['x-client-token'] || req.headers['X-Client-Token'];
+    let authorized = false;
+
+    if (token) {
+      if (dev.clientToken && safeCompareTokens(token, dev.clientToken)) {
+        authorized = true;
+      } else if (dev.controllers) {
+        for (const controller of Object.values(dev.controllers)) {
+          if (safeCompareTokens(token, controller.authToken)) {
+            authorized = true;
+            break;
+          }
+        }
+      } else if (dev.authToken && safeCompareTokens(token, dev.authToken)) {
+        authorized = true;
+      }
+    }
+
+    if (!authorized) {
+      return res.status(401).json({ error: 'Unauthorized: Invalid token for device disconnect' });
+    }
+
+    // 1. Notify connected WebSocket clients of permanent disconnection
+    broadcastToDevice(deviceId, {
+      type: 'DISCONNECTED',
+      deviceId,
+      reason: 'Device disconnected: all server records removed'
+    });
+
+    // 2. Close active WebSocket connections associated with this device
+    for (const [ws, info] of connections.entries()) {
+      if (info.deviceId === deviceId) {
+        try {
+          ws.send(JSON.stringify({ type: 'DISCONNECTED', deviceId, reason: 'Disconnected' }));
+          ws.close(1000, 'Device removed');
+        } catch {}
+        connections.delete(ws);
+      }
+    }
+
+    // 3. Purge device completely from store and disk
+    store.deleteDevice(deviceId);
+    console.log(`[Disconnect] Permanently removed all traces of device ${deviceId} from server.`);
+
+    res.json({ success: true, message: 'Device and all associated data permanently removed from server' });
+  };
+
+  router.post('/api/devices/:id/disconnect', handleDisconnect);
+  router.delete('/api/devices/:id', handleDisconnect);
+
   // --- HTTP & WEBSOCKET SERVER CREATION ---
   const requestHandler = createDispatcher(router);
   const server = http.createServer(requestHandler);
