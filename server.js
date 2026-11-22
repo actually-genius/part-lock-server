@@ -307,6 +307,31 @@ export function createServerApp(port) {
     res.json({ status: 'ok', time: Date.now() });
   });
 
+  // Server configuration
+  router.get('/api/config', (req, res) => {
+    res.json({
+      acceptIconUploads: store.getIconUploadsAccepted()
+    });
+  });
+
+  router.post('/api/config', (req, res) => {
+    if (typeof req.body.acceptIconUploads === 'boolean') {
+      store.setIconUploadsAccepted(req.body.acceptIconUploads);
+    }
+    res.json({
+      acceptIconUploads: store.getIconUploadsAccepted()
+    });
+  });
+
+  router.put('/api/config', (req, res) => {
+    if (typeof req.body.acceptIconUploads === 'boolean') {
+      store.setIconUploadsAccepted(req.body.acceptIconUploads);
+    }
+    res.json({
+      acceptIconUploads: store.getIconUploadsAccepted()
+    });
+  });
+
   // 2. Client initiates pairing
   router.post('/api/pair/init', (req, res) => {
     const { deviceId, deviceName, clientPublicKey } = req.body;
@@ -489,6 +514,79 @@ export function createServerApp(port) {
       return res.status(400).json({ error: err.message });
     }
   });
+
+  // 7b. App Icon endpoints
+  const handleGetIcons = (req, res) => {
+    const deviceId = req.params.deviceId || req.params.id;
+    const token = extractBearerToken(req) || req.headers['x-client-token'] || req.headers['X-Client-Token'];
+    if (!token) {
+      return res.status(401).json({ error: 'Unauthorized: Missing auth token' });
+    }
+    const dev = store.getDevice(deviceId);
+    if (!dev) {
+      return res.status(404).json({ error: 'Device not found' });
+    }
+    // Check if clientToken matches
+    let authorized = false;
+    if (dev.clientToken && safeCompareTokens(token, dev.clientToken)) {
+      authorized = true;
+    }
+    // Check if controller matches
+    if (!authorized && dev.controllers) {
+      for (const controller of Object.values(dev.controllers)) {
+        if (safeCompareTokens(token, controller.authToken)) {
+          authorized = true;
+          break;
+        }
+      }
+    }
+    if (!authorized && dev.authToken && safeCompareTokens(token, dev.authToken)) {
+      authorized = true;
+    }
+    if (!authorized) {
+      return res.status(403).json({ error: 'Unauthorized: Invalid token' });
+    }
+
+    const icons = store.getDeviceIcons(deviceId);
+    res.json({ icons: icons || {} });
+  };
+
+  const handlePostIcons = (req, res) => {
+    const deviceId = req.params.deviceId || req.params.id;
+    const dev = authenticateClient(req, res, deviceId);
+    if (!dev) return;
+
+    if (!store.getIconUploadsAccepted()) {
+      return res.status(403).json({
+        error: 'Icon uploads are disabled on this server',
+        acceptIconUploads: false
+      });
+    }
+
+    const payload = req.body;
+    const icons = (payload && payload.icons && typeof payload.icons === 'object' && !Array.isArray(payload.icons))
+      ? payload.icons
+      : payload;
+
+    if (!icons || typeof icons !== 'object' || Array.isArray(icons)) {
+      return res.status(400).json({
+        error: 'Invalid icons payload. Expected { icons: { [packageName]: base64Png } }'
+      });
+    }
+
+    try {
+      const count = store.saveDeviceIcons(dev.deviceId, icons);
+      console.log(`[Store] Stored ${count} icons for device ${dev.deviceId}`);
+      res.json({ success: true, count });
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+  };
+
+  router.get('/api/devices/:id/icons', handleGetIcons);
+  router.get('/api/device/:deviceId/icons', handleGetIcons);
+  router.post('/api/devices/:id/icons', handlePostIcons);
+  router.post('/api/device/:deviceId/icons', handlePostIcons);
 
   // 8. Controller issues LOCK command (Signed ECC or Authenticated Session)
   router.post('/api/devices/:id/lock', (req, res) => {

@@ -13,6 +13,9 @@ class Store {
   constructor() {
     this.devices = new Map(); // deviceId -> deviceData
     this.usedNonces = new Map(); // nonce -> timestamp (with TTL cleanup)
+    this.config = {
+      acceptIconUploads: process.env.ACCEPT_ICON_UPLOADS !== 'false'
+    };
     this.load();
   }
 
@@ -21,6 +24,12 @@ class Store {
       if (fs.existsSync(DATA_FILE)) {
         const raw = fs.readFileSync(DATA_FILE, 'utf-8');
         const parsed = JSON.parse(raw);
+        if (parsed.config && typeof parsed.config === 'object') {
+          this.config = {
+            acceptIconUploads: true,
+            ...parsed.config
+          };
+        }
         for (const [id, data] of Object.entries(parsed.devices || {})) {
           // If legacy plaintext app array is present, wipe to null to maintain zero plaintext on server
           if (Array.isArray(data.apps)) {
@@ -38,6 +47,7 @@ class Store {
   save() {
     try {
       const obj = {
+        config: this.config,
         devices: Object.fromEntries(this.devices)
       };
       fs.writeFileSync(DATA_FILE, JSON.stringify(obj, null, 2), 'utf-8');
@@ -330,6 +340,45 @@ class Store {
     }
     this.save();
     return true;
+  }
+
+  getIconUploadsAccepted() {
+    return this.config && this.config.acceptIconUploads !== false;
+  }
+
+  setIconUploadsAccepted(accepted) {
+    this.config.acceptIconUploads = Boolean(accepted);
+    this.save();
+    return this.config.acceptIconUploads;
+  }
+
+  saveDeviceIcons(deviceId, iconsMap) {
+    const dev = this.devices.get(deviceId);
+    if (!dev) throw new Error('Device not found');
+    if (!dev.icons) dev.icons = {};
+
+    let count = 0;
+    if (iconsMap && typeof iconsMap === 'object') {
+      for (const [pkg, base64Str] of Object.entries(iconsMap)) {
+        if (typeof pkg === 'string' && typeof base64Str === 'string' && base64Str.length > 0) {
+          // Cap at 500KB per icon
+          if (base64Str.length <= 500 * 1024) {
+            dev.icons[pkg] = base64Str;
+            count++;
+          }
+        }
+      }
+    }
+
+    this.devices.set(deviceId, dev);
+    this.save();
+    return count;
+  }
+
+  getDeviceIcons(deviceId) {
+    const dev = this.devices.get(deviceId);
+    if (!dev) return null;
+    return dev.icons || {};
   }
 
   deleteDevice(deviceId) {
