@@ -1,4 +1,5 @@
 import http from 'http';
+import path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
@@ -868,7 +869,28 @@ export function createServerApp(port) {
   // --- HTTP & WEBSOCKET SERVER CREATION ---
   const requestHandler = createDispatcher(router);
   const server = http.createServer(requestHandler);
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({ noServer: true });
+
+  function attachWsUpgrade(httpServer) {
+    httpServer.on('upgrade', (request, socket, head) => {
+      let pathname = '';
+      try {
+        pathname = new URL(request.url || '/', 'http://localhost').pathname;
+      } catch {
+        socket.destroy();
+        return;
+      }
+      if (pathname === '/ws') {
+        wss.handleUpgrade(request, socket, head, (ws) => {
+          wss.emit('connection', ws, request);
+        });
+      } else {
+        socket.destroy();
+      }
+    });
+  }
+
+  attachWsUpgrade(server);
 
   wss.on('connection', (ws) => {
     ws.isAlive = true;
@@ -956,26 +978,102 @@ export function createServerApp(port) {
 
   wss.on('close', () => clearInterval(heartbeatInterval));
 
-  return { server, wss, router, connections, broadcastToDevice };
+  return { server, wss, router, connections, broadcastToDevice, attachWsUpgrade };
 }
 
-// Start server when executed directly
-const isMain = process.argv[1] === fileURLToPath(import.meta.url);
-if (isMain) {
+let startedServer = null;
+
+function isManagedRuntime() {
+  return (
+    typeof PhusionPassenger !== 'undefined' ||
+    /passenger|lsnode|iisnode/i.test(process.argv[1] || '')
+  );
+}
+
+function startWsTunnelServer(mainServer, attachWsUpgrade, wsPort) {
+  const wsServer = http.createServer((req, res) => {
+    res.writeHead(426, { 'Content-Type': 'text/plain' });
+    res.end('Upgrade Required');
+  });
+  attachWsUpgrade(wsServer);
+
+  let retries = 0;
+  const maxRetries = 10;
+
+  wsServer.on('error', (err) => {
+    if (err.code === 'EADDRINUSE' && retries < maxRetries) {
+      retries += 1;
+      console.warn(`[WS Tunnel] Port ${wsPort} in use, retrying (${retries}/${maxRetries})...`);
+      setTimeout(() => {
+        try {
+          wsServer.listen(wsPort, '127.0.0.1');
+        } catch {}
+      }, 500);
+      return;
+    }
+    console.error(`[WS Tunnel] Failed to listen on 127.0.0.1:${wsPort}:`, err.message);
+  });
+
+  wsServer.listen(wsPort, '127.0.0.1', () => {
+    console.log(`📡 WebSocket tunnel server listening on 127.0.0.1:${wsPort}/ws`);
+  });
+
+  const shutdownWs = () => {
+    try { wsServer.close(); } catch {}
+  };
+  mainServer.on('close', shutdownWs);
+  process.once('SIGTERM', shutdownWs);
+  process.once('SIGINT', shutdownWs);
+
+  return wsServer;
+}
+
+export function startServer() {
+  if (startedServer) return startedServer;
+
   const PORT = process.env.PORT || 3001;
-  const { server } = createServerApp(PORT);
-  if (process.env.PORT && isNaN(Number(process.env.PORT))) {
-    server.listen(process.env.PORT, () => {
-      console.log(`🛡️  PartLock Server running on port/socket: ${process.env.PORT}`);
+  const { server, attachWsUpgrade } = createServerApp(PORT);
+  startedServer = server;
+
+  const hasPassenger = typeof PhusionPassenger !== 'undefined';
+  const managed = isManagedRuntime();
+
+  if (hasPassenger) {
+    PhusionPassenger.configure({ autoInstall: false });
+    server.listen('passenger', () => {
+      console.log(`🛡️  PartLock Server running on Phusion Passenger`);
+    });
+  } else if (managed || (process.env.PORT && isNaN(Number(process.env.PORT)))) {
+    server.listen(PORT, () => {
+      console.log(`🛡️  PartLock Server running on managed runtime (port/socket: ${PORT})`);
     });
   } else {
-    server.listen(PORT, '0.0.0.0', () => {
+    const HOST = process.env.HOST || '0.0.0.0';
+    server.listen(PORT, HOST, () => {
       console.log(`====================================================`);
-      console.log(`🛡️  PartLock Server running on http://0.0.0.0:${PORT}`);
-      console.log(`📡 WebSocket endpoint at ws://0.0.0.0:${PORT}/ws`);
+      console.log(`🛡️  PartLock Server running on http://${HOST}:${PORT}`);
+      console.log(`📡 WebSocket endpoint at ws://${HOST}:${PORT}/ws`);
       console.log(`🔐 ECC Verification: ECDSA P-256 enabled (Pure MIT)`);
       console.log(`⏳ Fail-Safe Max Lock TTL: 72 Hours (3 Days)`);
       console.log(`====================================================`);
     });
   }
+
+  // Under Apache + Passenger, mod_passenger breaks WS upgrades; bind a dedicated
+  // localhost HTTP server for Apache mod_proxy_wstunnel while sharing the same wss/store.
+  const wsPortEnv = process.env.WS_PORT;
+  if (wsPortEnv || managed) {
+    const wsPort = Number(wsPortEnv || 45931);
+    if (!Number.isNaN(wsPort) && wsPort > 0) {
+      startWsTunnelServer(server, attachWsUpgrade, wsPort);
+    }
+  }
+
+  return server;
+}
+
+// Start server when executed directly or loaded by cPanel / Passenger / lsnode
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain || isManagedRuntime()) {
+  startServer();
 }

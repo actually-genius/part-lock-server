@@ -260,16 +260,22 @@ class Store {
     const requestedExpiresAt = params.expiresAt ? Number(params.expiresAt) : (now + MAX_LOCK_DURATION_MS);
     const expiresAt = Math.min(requestedExpiresAt, now + MAX_LOCK_DURATION_MS);
 
+    const mode = params.mode || params.lockdownMode || (dev.lockState && dev.lockState.mode) || 'APPS_LOCKDOWN';
     dev.lockState = {
       isLocked: true,
       lockedAt: now,
       expiresAt: expiresAt,
       sessionNonce: nonce,
-      reason: params.reason || 'Study Focus Session'
+      reason: params.reason || 'Study Focus Session',
+      mode
     };
 
-    if (params.allowedPackages) dev.policy.allowedPackages = params.allowedPackages;
-    if (params.blockedPackages) dev.policy.blockedPackages = params.blockedPackages;
+    if (params.allowedPackages && Array.isArray(params.allowedPackages) && params.allowedPackages.length > 0) {
+      dev.policy.allowedPackages = params.allowedPackages;
+    }
+    if (params.blockedPackages && Array.isArray(params.blockedPackages) && params.blockedPackages.length > 0) {
+      dev.policy.blockedPackages = params.blockedPackages;
+    }
 
     this.devices.set(deviceId, dev);
     this.save();
